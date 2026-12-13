@@ -1,6 +1,10 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -61,6 +65,53 @@ func TestValidateSlotUsesWIB(t *testing.T) {
 	}
 	if validateSlot(date, 10, 11, now) != "" {
 		t.Error("slot 10.00 WIB ditolak padahal belum lewat")
+	}
+}
+
+func TestHolidayCache(t *testing.T) {
+	year := time.Now().In(wib).Year()
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		fmt.Fprintf(w, `[{"date":"%d-12-25","localName":"Hari Raya Natal"}]`, year)
+	}))
+	defer srv.Close()
+	h := newHolidayCache(srv.URL + "/%d")
+	ctx := context.Background()
+
+	christmas, _ := parseDate(fmt.Sprintf("%d-12-25", year))
+	if got := h.name(ctx, christmas); got != "Hari Raya Natal" {
+		t.Errorf("name(25 Des) = %q, want Hari Raya Natal", got)
+	}
+	if got := h.name(ctx, christmas.AddDate(0, 0, 1)); got != "" {
+		t.Errorf("name(26 Des) = %q, want kosong", got)
+	}
+	if calls != 1 {
+		t.Errorf("API dipanggil %d kali untuk tahun yang sama, want 1", calls)
+	}
+
+	h.forYear(ctx, year+5)
+	if calls != 1 {
+		t.Error("tahun di luar batas tetap memanggil API")
+	}
+}
+
+func TestHolidayCacheFailure(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		http.Error(w, "down", http.StatusServiceUnavailable)
+	}))
+	defer srv.Close()
+	h := newHolidayCache(srv.URL + "/%d")
+	year := time.Now().In(wib).Year()
+
+	if days := h.forYear(context.Background(), year); days != nil {
+		t.Errorf("forYear saat API gagal = %v, want nil", days)
+	}
+	h.forYear(context.Background(), year)
+	if calls != 2 {
+		t.Errorf("API dipanggil %d kali, want 2 (kegagalan tidak disimpan)", calls)
 	}
 }
 
