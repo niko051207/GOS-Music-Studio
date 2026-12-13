@@ -1,0 +1,16 @@
+{{define "content"}}
+<div class="narrow">
+  <h1>Masuk</h1>
+  {{with .Data.Error}}<p class="error">{{.}}</p>{{end}}
+  <form method="post" action="/login" class="card">
+    <label>Email
+      <input type="email" name="email" value="{{.Data.Email}}" required autocomplete="email">
+    </label>
+    <label>Password
+      <input type="password" name="password" required autocomplete="current-password">
+    </label>
+    <button type="submit">Masuk</button>
+  </form>
+  <p>Belum punya akun? <a href="/register">Daftar</a></p>
+</div>
+{{end}}

@@ -1,0 +1,19 @@
+{{define "content"}}
+<div class="narrow">
+  <h1>Daftar</h1>
+  {{with .Data.Error}}<p class="error">{{.}}</p>{{end}}
+  <form method="post" action="/register" class="card">
+    <label>Nama
+      <input type="text" name="name" value="{{.Data.Name}}" required maxlength="100" autocomplete="name">
+    </label>
+    <label>Email
+      <input type="email" name="email" value="{{.Data.Email}}" required maxlength="150" autocomplete="email">
+    </label>
+    <label>Password <span class="muted">(8 sampai 72 karakter)</span>
+      <input type="password" name="password" required minlength="8" maxlength="72" autocomplete="new-password">
+    </label>
+    <button type="submit">Daftar</button>
+  </form>
+  <p>Sudah punya akun? <a href="/login">Masuk</a></p>
+</div>
+{{end}}

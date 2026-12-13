@@ -17,6 +17,7 @@ a { color: #1a56db; }
 }
 
 main.container { padding-top: 24px; padding-bottom: 48px; }
+.narrow { max-width: 420px; margin: 0 auto; }
 
 /* Navigasi */
 .topbar { background: #1f2328; }

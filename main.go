@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"database/sql"
 	"embed"
 	"log"
@@ -46,17 +47,14 @@ func main() {
 	}
 
 	app := &App{db: db}
-	mux := http.NewServeMux()
-	mux.Handle("GET /static/", staticFiles())
-	app.registerAuthRoutes(mux)
-	app.registerRoomRoutes(mux)
-	app.registerBookingRoutes(mux)
-	app.registerDashboardRoutes(mux)
+	if err := app.ensureAdmin(context.Background()); err != nil {
+		log.Fatal(err)
+	}
 
 	addr := env("ADDR", "127.0.0.1:8080")
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           app.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -64,6 +62,20 @@ func main() {
 	}
 	log.Printf("jalan di http://%s", addr)
 	log.Fatal(srv.ListenAndServe())
+}
+
+// routes mendaftarkan semua route, lalu membungkusnya dengan middleware.
+// Urutan request: securityHeaders -> limitBody -> cek CSRF -> loadUser -> handler.
+func (a *App) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /static/", staticFiles())
+	a.registerAuthRoutes(mux)
+	a.registerRoomRoutes(mux)
+	a.registerBookingRoutes(mux)
+	a.registerDashboardRoutes(mux)
+
+	csrf := http.NewCrossOriginProtection()
+	return securityHeaders(limitBody(csrf.Handler(a.loadUser(mux))))
 }
 
 // staticFiles menyajikan file di folder static tanpa menampilkan daftar isi folder.

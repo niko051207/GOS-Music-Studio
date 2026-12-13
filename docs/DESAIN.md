@@ -122,11 +122,13 @@ type App struct{ db *sql.DB }
 type User struct{ ID int; Name, Email, Role string }
 
 func currentUser(r *http.Request) *User                 // nil kalau belum login
-func (a *App) requireLogin(next http.HandlerFunc) http.HandlerFunc
-func (a *App) requireAdmin(next http.HandlerFunc) http.HandlerFunc
+func requireLogin(next http.HandlerFunc) http.HandlerFunc      // web: ke /login, API: 401
+func requireAdmin(next http.HandlerFunc) http.HandlerFunc      // selain admin: 403
 func rateLimit(max int, window time.Duration, next http.HandlerFunc) http.HandlerFunc
 
 func render(w http.ResponseWriter, r *http.Request, page string, data any)
+func renderStatus(w http.ResponseWriter, r *http.Request, status int, page string, data any)
+func serverError(w http.ResponseWriter, r *http.Request, err error) // detail ke log, pesan umum ke user
 func readJSON(w http.ResponseWriter, r *http.Request, v any) error   // maksimal 1 MB
 func writeJSON(w http.ResponseWriter, status int, v any)
 func writeError(w http.ResponseWriter, status int, message string)   // {"error": "..."}

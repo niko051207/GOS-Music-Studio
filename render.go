@@ -54,10 +54,14 @@ var templateFuncs = template.FuncMap{
 
 // render menampilkan halaman. Di template, data halaman ada di .Data dan user yang login di .User.
 func render(w http.ResponseWriter, r *http.Request, page string, data any) {
+	renderStatus(w, r, http.StatusOK, page, data)
+}
+
+// renderStatus sama dengan render, dengan status HTTP selain 200. Contoh: 400 untuk form yang salah.
+func renderStatus(w http.ResponseWriter, r *http.Request, status int, page string, data any) {
 	t, ok := pages[page]
 	if !ok {
-		log.Printf("render: halaman %q tidak ada", page)
-		http.Error(w, "Terjadi kesalahan", http.StatusInternalServerError)
+		serverError(w, r, fmt.Errorf("halaman %q tidak ada", page))
 		return
 	}
 
@@ -67,20 +71,31 @@ func render(w http.ResponseWriter, r *http.Request, page string, data any) {
 		Data any
 	}{currentUser(r), data})
 	if err != nil {
-		log.Printf("render %s: %v", page, err)
-		http.Error(w, "Terjadi kesalahan", http.StatusInternalServerError)
+		serverError(w, r, fmt.Errorf("render %s: %w", page, err))
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
 	buf.WriteTo(w)
 }
 
-const maxJSONBody = 1 << 20 // 1 MB
+// serverError mencatat detail error di log dan hanya mengirim pesan umum ke user.
+func serverError(w http.ResponseWriter, r *http.Request, err error) {
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	const msg = "Terjadi kesalahan di server."
+	if isAPI(r) {
+		writeError(w, http.StatusInternalServerError, msg)
+		return
+	}
+	http.Error(w, msg, http.StatusInternalServerError)
+}
+
+const maxBodySize = 1 << 20 // 1 MB
 
 // readJSON membaca body JSON ke v. Body lebih dari 1 MB, field tak dikenal,
 // atau lebih dari satu objek JSON ditolak.
 func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBody)
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
 	dec := json.NewDecoder(r.Body)
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {

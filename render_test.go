@@ -49,7 +49,7 @@ func TestReadJSON(t *testing.T) {
 		{"field tak dikenal", `{"name":"A","role":"admin"}`, true},
 		{"dua objek", `{"name":"A"}{"name":"B"}`, true},
 		{"bukan JSON", `name=A`, true},
-		{"lebih dari 1 MB", `{"name":"` + strings.Repeat("a", maxJSONBody) + `"}`, true},
+		{"lebih dari 1 MB", `{"name":"` + strings.Repeat("a", maxBodySize) + `"}`, true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
