@@ -9,13 +9,214 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
 // Anggota 2 (niko051207): booking. Lihat docs/DESAIN.md bagian 8.
 
-func (a *App) registerBookingRoutes(mux *http.ServeMux) {}
+// bookingLimit membatasi pembuatan booking per IP. Dipakai juga oleh API booking,
+// supaya batasnya tidak bisa digandakan lewat web dan API.
+var bookingLimit = newLimiter(10, time.Minute)
+
+func (a *App) registerBookingRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /bookings/new", requireLogin(a.newBookingPage))
+	mux.HandleFunc("POST /bookings", requireLogin(bookingLimit.wrap(a.createBookingWeb)))
+	mux.HandleFunc("GET /bookings/{id}/edit", requireLogin(a.editBookingPage))
+	mux.HandleFunc("POST /bookings/{id}", requireLogin(a.rescheduleBookingWeb))
+	mux.HandleFunc("POST /bookings/{id}/cancel", requireLogin(a.cancelBookingWeb))
+}
+
+// bookingForm adalah data halaman bookings_form, dipakai untuk buat dan ubah jadwal.
+type bookingForm struct {
+	BookingID int // 0 berarti booking baru
+	Room      roomSummary
+	Date      string
+	StartHour int
+	EndHour   int
+	Locked    bool // booking sudah dimulai atau dibatalkan
+	Error     string
+
+	MinDate    string
+	StartHours []int
+	EndHours   []int
+	Holidays   []holiday
+}
+
+func (a *App) newBookingPage(w http.ResponseWriter, r *http.Request) {
+	room, err := a.activeRoom(r.Context(), r.URL.Query().Get("room"))
+	if err != nil {
+		a.bookingFailed(w, r, bookingForm{}, err)
+		return
+	}
+	a.showBookingForm(w, r, http.StatusOK, bookingForm{Room: room})
+}
+
+func (a *App) createBookingWeb(w http.ResponseWriter, r *http.Request) {
+	room, err := a.activeRoom(r.Context(), r.FormValue("room_id"))
+	if err != nil {
+		a.bookingFailed(w, r, bookingForm{}, err)
+		return
+	}
+	form := formSlot(r, bookingForm{Room: room})
+	date, ok := parseDate(form.Date)
+	if !ok {
+		form.Error = "Tanggal tidak valid"
+		a.showBookingForm(w, r, http.StatusBadRequest, form)
+		return
+	}
+	_, err = a.createBooking(r.Context(), currentUser(r).ID, room.ID, date, form.StartHour, form.EndHour)
+	if err != nil {
+		a.bookingFailed(w, r, form, err)
+		return
+	}
+	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+}
+
+func (a *App) editBookingPage(w http.ResponseWriter, r *http.Request) {
+	form, err := a.ownedBookingForm(r)
+	if err != nil {
+		a.bookingFailed(w, r, form, err)
+		return
+	}
+	if form.Locked {
+		form.Error = errCannotChange.Error()
+	}
+	a.showBookingForm(w, r, http.StatusOK, form)
+}
+
+func (a *App) rescheduleBookingWeb(w http.ResponseWriter, r *http.Request) {
+	form, err := a.ownedBookingForm(r)
+	if err != nil {
+		a.bookingFailed(w, r, form, err)
+		return
+	}
+	form = formSlot(r, form)
+	date, ok := parseDate(form.Date)
+	if !ok {
+		form.Error = "Tanggal tidak valid"
+		a.showBookingForm(w, r, http.StatusBadRequest, form)
+		return
+	}
+	err = a.rescheduleBooking(r.Context(), form.BookingID, currentUser(r).ID, date, form.StartHour, form.EndHour)
+	if err != nil {
+		a.bookingFailed(w, r, form, err)
+		return
+	}
+	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+}
+
+func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
+	form, err := a.ownedBookingForm(r)
+	if err == nil {
+		err = a.cancelBooking(r.Context(), form.BookingID, currentUser(r).ID)
+	}
+	if err != nil {
+		a.bookingFailed(w, r, form, err)
+		return
+	}
+	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+}
+
+// ownedBookingForm mengisi form dari booking milik user yang login.
+func (a *App) ownedBookingForm(r *http.Request) (bookingForm, error) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil {
+		return bookingForm{}, errBookingNotFound
+	}
+	b, err := a.bookingByOwner(r.Context(), id, currentUser(r).ID)
+	if err != nil {
+		return bookingForm{}, err
+	}
+	room, err := a.roomByID(r.Context(), b.RoomID)
+	if err != nil {
+		return bookingForm{}, err
+	}
+	return bookingForm{
+		BookingID: b.ID,
+		Room:      room,
+		Date:      b.Date.Format(time.DateOnly),
+		StartHour: b.StartHour,
+		EndHour:   b.EndHour,
+		Locked:    !b.canChange(time.Now()),
+	}, nil
+}
+
+// formSlot mengambil tanggal dan jam dari form. Jam yang bukan angka menjadi 0
+// dan nanti ditolak oleh validateSlot.
+func formSlot(r *http.Request, form bookingForm) bookingForm {
+	form.Date = r.FormValue("date")
+	form.StartHour, _ = strconv.Atoi(r.FormValue("start_hour"))
+	form.EndHour, _ = strconv.Atoi(r.FormValue("end_hour"))
+	return form
+}
+
+// bookingFailed memilih jawaban untuk tiap jenis kesalahan booking.
+func (a *App) bookingFailed(w http.ResponseWriter, r *http.Request, form bookingForm, err error) {
+	var userErr bookingError
+	switch {
+	case errors.Is(err, errBookingNotFound):
+		http.NotFound(w, r)
+	case errors.Is(err, errRoomClosed) && form.Room.ID == 0:
+		http.NotFound(w, r)
+	case errors.As(err, &userErr):
+		status := http.StatusBadRequest
+		if errors.Is(err, errSlotTaken) {
+			status = http.StatusConflict
+		}
+		form.Error = userErr.Error()
+		a.showBookingForm(w, r, status, form)
+	default:
+		serverError(w, r, err)
+	}
+}
+
+func (a *App) showBookingForm(w http.ResponseWriter, r *http.Request, status int, form bookingForm) {
+	today := time.Now().In(wib)
+	form.MinDate = today.Format(time.DateOnly)
+	for h := openHour; h < closeHour; h++ {
+		form.StartHours = append(form.StartHours, h)
+		form.EndHours = append(form.EndHours, h+1)
+	}
+	form.Holidays = holidays.between(r.Context(), today, today.AddDate(0, 2, 0))
+	renderStatus(w, r, status, "bookings_form", form)
+}
+
+// roomSummary adalah data ruangan yang tampil di form booking.
+type roomSummary struct {
+	ID           int
+	Name         string
+	PricePerHour int
+	Active       bool
+}
+
+func (a *App) roomByID(ctx context.Context, id int) (roomSummary, error) {
+	room := roomSummary{ID: id}
+	err := a.db.QueryRowContext(ctx,
+		`SELECT name, price_per_hour, is_active FROM rooms WHERE id = ?`, id).
+		Scan(&room.Name, &room.PricePerHour, &room.Active)
+	if errors.Is(err, sql.ErrNoRows) {
+		return roomSummary{}, errRoomClosed
+	}
+	return room, err
+}
+
+// activeRoom membaca id ruangan dari input. Ruangan yang tidak ada atau nonaktif
+// dianggap tidak tersedia.
+func (a *App) activeRoom(ctx context.Context, idText string) (roomSummary, error) {
+	id, err := strconv.Atoi(idText)
+	if err != nil {
+		return roomSummary{}, errRoomClosed
+	}
+	room, err := a.roomByID(ctx, id)
+	if err == nil && !room.Active {
+		return roomSummary{}, errRoomClosed
+	}
+	return room, err
+}
 
 const (
 	openHour  = 9
@@ -79,6 +280,26 @@ func newHolidayCache(url string) *holidayCache {
 // name mengembalikan nama hari libur pada tanggal itu, atau "" kalau bukan libur.
 func (h *holidayCache) name(ctx context.Context, date time.Time) string {
 	return h.forYear(ctx, date.Year())[date.Format(time.DateOnly)]
+}
+
+type holiday struct {
+	Date string // 2006-01-02
+	Name string
+}
+
+// between mengembalikan hari libur dari tanggal from sampai to, urut tanggal.
+func (h *holidayCache) between(ctx context.Context, from, to time.Time) []holiday {
+	start, end := from.Format(time.DateOnly), to.Format(time.DateOnly)
+	var list []holiday
+	for year := from.Year(); year <= to.Year(); year++ {
+		for date, name := range h.forYear(ctx, year) {
+			if date >= start && date <= end {
+				list = append(list, holiday{date, name})
+			}
+		}
+	}
+	slices.SortFunc(list, func(a, b holiday) int { return strings.Compare(a.Date, b.Date) })
+	return list
 }
 
 // forYear hanya mengambil tahun ini dan tahun depan, supaya tanggal asal dari

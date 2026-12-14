@@ -1,0 +1,44 @@
+{{define "content"}}
+{{with .Data}}
+<div class="narrow">
+  <h1>{{if .BookingID}}Ubah jadwal{{else}}Booking{{end}} {{.Room.Name}}</h1>
+  <p class="muted">{{rupiah .Room.PricePerHour}} per jam. Buka 09.00 sampai 22.00 WIB.</p>
+  {{with .Error}}<p class="error">{{.}}</p>{{end}}
+
+  {{if not .Locked}}
+  <form method="post" action="{{if .BookingID}}/bookings/{{.BookingID}}{{else}}/bookings{{end}}" class="card">
+    {{if not .BookingID}}<input type="hidden" name="room_id" value="{{.Room.ID}}">{{end}}
+    <label>Tanggal
+      <input type="date" name="date" value="{{.Date}}" min="{{.MinDate}}" required>
+    </label>
+    <label>Jam mulai
+      <select name="start_hour" required>
+        {{$start := .StartHour}}
+        {{range .StartHours}}<option value="{{.}}"{{if eq . $start}} selected{{end}}>{{printf "%02d.00" .}}</option>{{end}}
+      </select>
+    </label>
+    <label>Jam selesai
+      <select name="end_hour" required>
+        {{$end := .EndHour}}
+        {{range .EndHours}}<option value="{{.}}"{{if eq . $end}} selected{{end}}>{{printf "%02d.00" .}}</option>{{end}}
+      </select>
+    </label>
+    <button type="submit">{{if .BookingID}}Simpan jadwal{{else}}Pesan{{end}}</button>
+  </form>
+
+  {{if .BookingID}}
+  <form method="post" action="/bookings/{{.BookingID}}/cancel">
+    <button type="submit" class="danger">Batalkan booking</button>
+  </form>
+  {{end}}
+  {{end}}
+
+  {{if .Holidays}}
+  <h2>Hari libur nasional 2 bulan ke depan</h2>
+  <ul>
+    {{range .Holidays}}<li><span class="badge">{{.Date}}</span> {{.Name}}</li>{{end}}
+  </ul>
+  {{end}}
+</div>
+{{end}}
+{{end}}
