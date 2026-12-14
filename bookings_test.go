@@ -115,6 +115,25 @@ func TestHolidayCacheFailure(t *testing.T) {
 	}
 }
 
+func TestBookingCanChange(t *testing.T) {
+	now := time.Date(2026, 12, 14, 10, 30, 0, 0, wib)
+	today, _ := parseDate("2026-12-14")
+	tests := []struct {
+		name string
+		b    Booking
+		want bool
+	}{
+		{"belum mulai", Booking{Date: today, StartHour: 11, Status: "booked"}, true},
+		{"sedang berjalan", Booking{Date: today, StartHour: 10, Status: "booked"}, false},
+		{"sudah dibatalkan", Booking{Date: today, StartHour: 15, Status: "cancelled"}, false},
+	}
+	for _, tt := range tests {
+		if got := tt.b.canChange(now); got != tt.want {
+			t.Errorf("%s: canChange = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 func TestTotalPrice(t *testing.T) {
 	if got := totalPrice(10, 13, 75000); got != 225000 {
 		t.Errorf("totalPrice(10, 13, 75000) = %d, want 225000", got)
