@@ -29,6 +29,7 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 12 Des | #13 | `docs/catatan` | #14 | Catatan ini |
 | 12 Des | #2 | `fitur/login` | #15 | Register, login, logout, token API, role, CSRF, header keamanan, rate limit |
 | 14 Des | #5 | `fitur/booking` | #17 | Booking bagian 1: aturan jadwal, hari libur Nager.Date, simpan/ubah/batal di database. Halaman web menyusul |
+| 14 Des | #5 | `fitur/booking-web` | #18 | Booking bagian 2: halaman buat, ubah jadwal, batal, daftar hari libur 2 bulan ke depan |
 
 ## 3. Keamanan
 
@@ -67,9 +68,11 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | Validasi jadwal di fungsi inti, bukan hanya di handler | Web atau API lupa memvalidasi | `bookings.go`, `createBooking`, `rescheduleBooking` | #17 |
 | Hanya booking aktif yang belum dimulai yang bisa diubah atau dibatalkan | Mengubah riwayat booking yang sudah lewat | `bookings.go`, `canChange` | #17 |
 | API hari libur: timeout 5 detik, balasan maksimal 1 MB, hanya tahun ini dan depan, gagal tidak menghentikan booking | API luar lambat atau rusak membuat aplikasi ikut macet; tanggal asal memicu banyak panggilan keluar | `bookings.go`, `holidayCache` | #17 |
+| Buat booking dibatasi 10 per menit per IP; limiter yang sama nanti dipakai API | Mengisi jadwal ruangan dengan booking palsu secara massal | `bookings.go`, `bookingLimit` | #18 |
+| Semua route booking memakai `requireLogin`; id yang bukan milik sendiri atau bukan angka dijawab 404 | Membuka booking orang lain lewat URL | `bookings.go`, `ownedBookingForm`, `bookingFailed` | #18 |
 
 Rencana yang belum dikerjakan (lihat `docs/DESAIN.md` bagian 7 sampai 9):
-halaman web booking (#5), API booking dan rate limit buat booking (#6), dashboard dan ulasan (#7, #8).
+API booking dan rate limit buat booking (#6), dashboard dan ulasan (#7, #8).
 
 ### Alur login
 
