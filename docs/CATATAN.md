@@ -28,6 +28,7 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 12 Des | #1 | `fitur/kerangka` | #12 | Kerangka Go, koneksi MySQL, fungsi bersama, `schema.sql`, `seed.sql` |
 | 12 Des | #13 | `docs/catatan` | #14 | Catatan ini |
 | 12 Des | #2 | `fitur/login` | #15 | Register, login, logout, token API, role, CSRF, header keamanan, rate limit |
+| 14 Des | #5 | `fitur/booking` | #17 | Booking bagian 1: aturan jadwal, hari libur Nager.Date, simpan/ubah/batal di database. Halaman web menyusul |
 
 ## 3. Keamanan
 
@@ -60,9 +61,15 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | Header `X-Frame-Options: DENY` dan `frame-ancestors 'none'` | Halaman dimasukkan ke iframe situs lain (clickjacking) | `middleware.go`, `securityHeaders` | #15 |
 | Header `X-Content-Type-Options: nosniff` | Browser salah menebak jenis file lalu menjalankannya | `middleware.go`, `securityHeaders` | #15 |
 | Query memakai parameter `?` | SQL injection | semua query di `auth.go` | #15 |
+| Kunci baris ruangan (`FOR UPDATE`), cek bentrok, dan simpan dalam satu transaksi | Dua orang memesan jam yang sama pada saat bersamaan (double booking) | `bookings.go`, `lockRoom`, `checkSlotFree` | #17 |
+| Harga dihitung di server dari harga ruangan | User mengubah harga lewat form atau API | `bookings.go`, `totalPrice` | #17 |
+| Query booking selalu memakai `user_id` pemilik; milik orang lain dianggap tidak ada | User melihat atau mengubah booking orang lain dengan mengganti id (IDOR) | `bookings.go`, `ownedBooking` | #17 |
+| Validasi jadwal di fungsi inti, bukan hanya di handler | Web atau API lupa memvalidasi | `bookings.go`, `createBooking`, `rescheduleBooking` | #17 |
+| Hanya booking aktif yang belum dimulai yang bisa diubah atau dibatalkan | Mengubah riwayat booking yang sudah lewat | `bookings.go`, `canChange` | #17 |
+| API hari libur: timeout 5 detik, balasan maksimal 1 MB, hanya tahun ini dan depan, gagal tidak menghentikan booking | API luar lambat atau rusak membuat aplikasi ikut macet; tanggal asal memicu banyak panggilan keluar | `bookings.go`, `holidayCache` | #17 |
 
 Rencana yang belum dikerjakan (lihat `docs/DESAIN.md` bagian 7 sampai 9):
-cek pemilik data, validasi input fitur, anti bentrok booking dengan transaksi, timeout API eksternal.
+halaman web booking (#5), API booking dan rate limit buat booking (#6), dashboard dan ulasan (#7, #8).
 
 ### Alur login
 
@@ -78,6 +85,17 @@ GET /halaman (cookie)         -> hash token, cari session aktif   -> sessions JO
 ```
 
 API sama, hanya token didapat dari `POST /api/login` dan dikirim lewat header `Authorization: Bearer <token>`.
+
+### Alur buat booking
+
+```
+validateSlot (jam 09-22, belum lewat)
+BEGIN
+  SELECT ruangan ... FOR UPDATE     <- booking lain untuk ruangan ini menunggu di sini
+  cek bentrok: start_hour < end_baru AND end_hour > start_baru
+  INSERT booking, harga dihitung server
+COMMIT                             <- kunci dilepas, yang menunggu lanjut dan melihat booking ini
+```
 
 ## 4. Pertanyaan yang mungkin muncul
 
@@ -100,6 +118,18 @@ mungkin terjadi. Header `Authorization` harus diisi sengaja oleh pemanggil.
 **Kenapa file dipisah per anggota?**
 Supaya tiga orang bisa bekerja paralel tanpa sering konflik saat merge.
 File bersama hanya diubah satu orang.
+
+**Bagaimana mencegah double booking?**
+Cek bentrok saja tidak cukup: dua request bisa cek bersamaan, sama-sama melihat jadwal kosong,
+lalu sama-sama menyimpan. Karena itu baris ruangan dikunci dulu dengan `FOR UPDATE`, sehingga
+request kedua menunggu sampai yang pertama selesai. Diuji dengan 20 request bersamaan untuk
+slot yang sama: 1 berhasil, 19 ditolak, di database hanya ada 1 baris.
+
+**Kenapa booking orang lain dijawab 404, bukan 403?**
+403 memberi tahu bahwa booking dengan id itu ada. 404 tidak membocorkan apa pun.
+
+**Kalau API hari libur mati?**
+Booking tetap jalan, hanya label libur yang tidak tampil. Kegagalan dicatat di log.
 
 **Kenapa seed memakai `CURDATE()`?**
 Supaya data contoh selalu punya satu booking yang sudah lewat dan satu yang mendatang,
