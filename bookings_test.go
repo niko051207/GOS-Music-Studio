@@ -73,7 +73,7 @@ func TestHolidayCache(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
-		fmt.Fprintf(w, `[{"date":"%d-12-25","localName":"Hari Raya Natal"}]`, year)
+		fmt.Fprintf(w, `[{"date":"%s-12-25","localName":"Hari Raya Natal"}]`, r.URL.Path[1:])
 	}))
 	defer srv.Close()
 	h := newHolidayCache(srv.URL + "/%d")
@@ -90,8 +90,17 @@ func TestHolidayCache(t *testing.T) {
 		t.Errorf("API dipanggil %d kali untuk tahun yang sama, want 1", calls)
 	}
 
+	// Rentang melewati tahun baru, jadi tahun depan ikut diambil.
+	list := h.between(ctx, christmas.AddDate(0, 0, -1), christmas.AddDate(1, 0, 1))
+	if len(list) != 2 || list[0].Date >= list[1].Date {
+		t.Errorf("between dua tahun = %v, want dua hari libur berurutan", list)
+	}
+	if list := h.between(ctx, christmas.AddDate(0, 0, 1), christmas.AddDate(0, 0, 3)); len(list) != 0 {
+		t.Errorf("between setelah Natal = %v, want kosong", list)
+	}
+
 	h.forYear(ctx, year+5)
-	if calls != 1 {
+	if calls != 2 {
 		t.Error("tahun di luar batas tetap memanggil API")
 	}
 }
