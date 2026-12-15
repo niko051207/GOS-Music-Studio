@@ -27,7 +27,7 @@ func TestRenderHome(t *testing.T) {
 }
 
 func TestStaticFiles(t *testing.T) {
-	for path, want := range map[string]int{"/static/style.css": 200, "/static/": 404, "/static/tidak-ada.css": 404} {
+	for path, want := range map[string]int{"/static/style.css": 200, "/static/fonts/bevan.woff2": 200, "/static/": 404, "/static/tidak-ada.css": 404} {
 		w := httptest.NewRecorder()
 		staticFiles().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != want {

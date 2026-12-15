@@ -23,7 +23,7 @@
         {{range .EndHours}}<option value="{{.}}"{{if eq . $end}} selected{{end}}>{{printf "%02d.00" .}}</option>{{end}}
       </select>
     </label>
-    <button type="submit">{{if .BookingID}}Simpan jadwal{{else}}Pesan{{end}}</button>
+    <button type="submit">{{if .BookingID}}Simpan jadwal{{else}}Booking{{end}}</button>
   </form>
 
   {{if .BookingID}}
