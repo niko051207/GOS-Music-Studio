@@ -1,0 +1,60 @@
+{{define "content"}}
+{{with .Data}}
+<p><a href="/admin/rooms">&larr; Semua ruangan</a></p>
+<h1>{{if .Room}}Ubah ruangan{{else}}Tambah ruangan{{end}}</h1>
+{{if .Saved}}<p class="success">Perubahan disimpan.</p>{{end}}
+{{with .Error}}<p class="error">{{.}}</p>{{end}}
+
+<form method="post" action="{{.Action}}" class="card">
+  <label>Nama
+    <input type="text" name="name" value="{{.Name}}" required maxlength="100">
+  </label>
+  <label>Deskripsi
+    <textarea name="description" rows="4" maxlength="2000">{{.Description}}</textarea>
+  </label>
+  <label>Harga per jam (Rp)
+    <input type="number" name="price_per_hour" value="{{.Price}}" required min="1" max="100000000">
+  </label>
+  <label>
+    <input type="checkbox" name="is_active" {{if .IsActive}}checked{{end}}>
+    Aktif (tampil di daftar customer)
+  </label>
+  <button type="submit">Simpan ruangan</button>
+</form>
+
+{{with .Room}}
+<h2 id="alat">Alat</h2>
+{{with $.Data.EquipError}}<p class="error">{{.}}</p>{{end}}
+
+{{range .Equipment}}
+<div class="card row">
+  <form method="post" action="/admin/rooms/{{$.Data.Room.ID}}/equipment/{{.ID}}" class="row grow">
+    <label>Nama alat
+      <input type="text" name="name" value="{{.Name}}" required maxlength="100">
+    </label>
+    <label>Jumlah
+      <input type="number" name="quantity" value="{{.Quantity}}" required min="1" max="1000">
+    </label>
+    <button type="submit">Simpan</button>
+  </form>
+  <form method="post" action="/admin/rooms/{{$.Data.Room.ID}}/equipment/{{.ID}}/delete">
+    <button type="submit" class="danger">Hapus</button>
+  </form>
+</div>
+{{else}}
+<p class="muted">Belum ada alat.</p>
+{{end}}
+
+<h3>Tambah alat</h3>
+<form method="post" action="/admin/rooms/{{.ID}}/equipment" class="card row">
+  <label>Nama alat
+    <input type="text" name="name" value="{{$.Data.EquipName}}" required maxlength="100">
+  </label>
+  <label>Jumlah
+    <input type="number" name="quantity" value="{{$.Data.EquipQty}}" required min="1" max="1000">
+  </label>
+  <button type="submit">Tambah alat</button>
+</form>
+{{end}}
+{{end}}
+{{end}}

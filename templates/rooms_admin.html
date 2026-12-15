@@ -1,0 +1,35 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Kelola ruangan</h1>
+{{with .Notice}}<p class="success">{{.}}</p>{{end}}
+<p><a class="button" href="/admin/rooms/new">Tambah ruangan</a></p>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Nama</th><th>Harga per jam</th><th>Status</th><th>Aksi</th></tr>
+    </thead>
+    <tbody>
+      {{range .Rooms}}
+      <tr>
+        <td><a href="/rooms/{{.ID}}">{{.Name}}</a></td>
+        <td>{{rupiah .PricePerHour}}</td>
+        <td>{{if .IsActive}}Aktif{{else}}<span class="badge">Nonaktif</span>{{end}}</td>
+        <td>
+          <div class="row">
+            <a class="button" href="/admin/rooms/{{.ID}}/edit">Ubah</a>
+            <form method="post" action="/admin/rooms/{{.ID}}/delete">
+              <button type="submit" class="danger">Hapus</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {{else}}
+      <tr><td colspan="4" class="muted">Belum ada ruangan.</td></tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+<p class="muted">Ruangan yang sudah punya booking tidak dihapus, hanya dinonaktifkan.</p>
+{{end}}
+{{end}}

@@ -90,3 +90,11 @@ button.link { padding: 0; background: none; }
 table { width: 100%; border-collapse: collapse; background: #fff; }
 th, td { padding: 8px; text-align: left; border-bottom: 1px solid #d0d7de; }
 .table-wrap { overflow-x: auto; }
+
+/* Ruangan */
+.map { width: 100%; height: 320px; border: 0; border-radius: 8px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.row label { margin-bottom: 0; flex: 1 1 160px; }
+.grow { flex: 1 1 320px; }
+.price { font-weight: 700; }
+input[type="checkbox"] { display: inline; width: auto; margin: 0 8px 0 0; }
