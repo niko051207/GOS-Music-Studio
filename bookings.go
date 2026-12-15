@@ -28,6 +28,8 @@ func (a *App) registerBookingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /bookings/{id}/edit", requireLogin(a.editBookingPage))
 	mux.HandleFunc("POST /bookings/{id}", requireLogin(a.rescheduleBookingWeb))
 	mux.HandleFunc("POST /bookings/{id}/cancel", requireLogin(a.cancelBookingWeb))
+
+	a.registerBookingAPIRoutes(mux)
 }
 
 // bookingForm adalah data halaman bookings_form, dipakai untuk buat dan ubah jadwal.
@@ -64,7 +66,7 @@ func (a *App) createBookingWeb(w http.ResponseWriter, r *http.Request) {
 	form := formSlot(r, bookingForm{Room: room})
 	date, ok := parseDate(form.Date)
 	if !ok {
-		form.Error = "Tanggal tidak valid"
+		form.Error = msgInvalidDate
 		a.showBookingForm(w, r, http.StatusBadRequest, form)
 		return
 	}
@@ -97,7 +99,7 @@ func (a *App) rescheduleBookingWeb(w http.ResponseWriter, r *http.Request) {
 	form = formSlot(r, form)
 	date, ok := parseDate(form.Date)
 	if !ok {
-		form.Error = "Tanggal tidak valid"
+		form.Error = msgInvalidDate
 		a.showBookingForm(w, r, http.StatusBadRequest, form)
 		return
 	}
@@ -163,12 +165,8 @@ func (a *App) bookingFailed(w http.ResponseWriter, r *http.Request, form booking
 	case errors.Is(err, errRoomClosed) && form.Room.ID == 0:
 		http.NotFound(w, r)
 	case errors.As(err, &userErr):
-		status := http.StatusBadRequest
-		if errors.Is(err, errSlotTaken) {
-			status = http.StatusConflict
-		}
 		form.Error = userErr.Error()
-		a.showBookingForm(w, r, status, form)
+		a.showBookingForm(w, r, userErr.status(), form)
 	default:
 		serverError(w, r, err)
 	}
@@ -372,6 +370,16 @@ func (b Booking) canChange(now time.Time) bool {
 type bookingError string
 
 func (e bookingError) Error() string { return string(e) }
+
+// status: 409 untuk jadwal yang bentrok, 400 untuk kesalahan lain.
+func (e bookingError) status() int {
+	if e == errSlotTaken {
+		return http.StatusConflict
+	}
+	return http.StatusBadRequest
+}
+
+const msgInvalidDate = "Tanggal tidak valid"
 
 var (
 	errBookingNotFound = errors.New("booking not found")
