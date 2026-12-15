@@ -1,4 +1,24 @@
 {{define "content"}}
 <h1>GOS Music Studio</h1>
-<p>Halaman sementara. Daftar ruangan dikerjakan di issue #3.</p>
+{{with .Data}}
+<h2>Ruangan</h2>
+<div class="grid">
+  {{range .Rooms}}
+  <article class="card">
+    <h3><a href="/rooms/{{.ID}}">{{.Name}}</a></h3>
+    <p>{{.Description}}</p>
+    <p class="price">{{rupiah .PricePerHour}} <span class="muted">per jam</span></p>
+    <a class="button" href="/rooms/{{.ID}}">Lihat detail</a>
+  </article>
+  {{else}}
+  <p class="muted">Belum ada ruangan.</p>
+  {{end}}
+</div>
+
+{{if or .MapURL .Address}}
+<h2>Lokasi studio</h2>
+{{with .Address}}<p>{{.}}</p>{{end}}
+{{with .MapURL}}<iframe class="map" src="{{.}}" title="Peta lokasi studio" loading="lazy"></iframe>{{end}}
+{{end}}
+{{end}}
 {{end}}
