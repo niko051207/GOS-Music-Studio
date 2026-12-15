@@ -28,8 +28,11 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 12 Des | #1 | `fitur/kerangka` | #12 | Kerangka Go, koneksi MySQL, fungsi bersama, `schema.sql`, `seed.sql` |
 | 12 Des | #13 | `docs/catatan` | #14 | Catatan ini |
 | 12 Des | #2 | `fitur/login` | #15 | Register, login, logout, token API, role, CSRF, header keamanan, rate limit |
+| 14 Des | #4 | `API-and-hardening` | #16 | API ruangan dan validasi input |
 | 14 Des | #5 | `fitur/booking` | #17 | Booking bagian 1: aturan jadwal, hari libur Nager.Date, simpan/ubah/batal di database. Halaman web menyusul |
 | 14 Des | #5 | `fitur/booking-web` | #18 | Booking bagian 2: halaman buat, ubah jadwal, batal, daftar hari libur 2 bulan ke depan |
+| 15 Des | #3 | `ruangan` | #19 | Daftar dan detail ruangan, peta, kelola ruangan dan alat oleh admin |
+| 15 Des | #6 | `fitur/booking-api` | #20 | API booking: daftar, buat, ubah jadwal, batal, dan test dengan MySQL |
 
 ## 3. Keamanan
 
@@ -68,11 +71,12 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | Validasi jadwal di fungsi inti, bukan hanya di handler | Web atau API lupa memvalidasi | `bookings.go`, `createBooking`, `rescheduleBooking` | #17 |
 | Hanya booking aktif yang belum dimulai yang bisa diubah atau dibatalkan | Mengubah riwayat booking yang sudah lewat | `bookings.go`, `canChange` | #17 |
 | API hari libur: timeout 5 detik, balasan maksimal 1 MB, hanya tahun ini dan depan, gagal tidak menghentikan booking | API luar lambat atau rusak membuat aplikasi ikut macet; tanggal asal memicu banyak panggilan keluar | `bookings.go`, `holidayCache` | #17 |
-| Buat booking dibatasi 10 per menit per IP; limiter yang sama nanti dipakai API | Mengisi jadwal ruangan dengan booking palsu secara massal | `bookings.go`, `bookingLimit` | #18 |
+| Buat booking dibatasi 10 per menit per IP; web dan API memakai limiter yang sama | Mengisi jadwal ruangan dengan booking palsu secara massal | `bookings.go`, `bookingLimit` | #18, #20 |
 | Semua route booking memakai `requireLogin`; id yang bukan milik sendiri atau bukan angka dijawab 404 | Membuka booking orang lain lewat URL | `bookings.go`, `ownedBookingForm`, `bookingFailed` | #18 |
+| API booking menolak field `total_price`, `status`, dan `user_id` | User menentukan harga sendiri atau membuat booking atas nama orang lain | `bookings_api.go`, `slotInput`; `render.go`, `readJSON` | #20 |
 
 Rencana yang belum dikerjakan (lihat `docs/DESAIN.md` bagian 7 sampai 9):
-API booking dan rate limit buat booking (#6), dashboard dan ulasan (#7, #8).
+dashboard dan ulasan (#7, #8).
 
 ### Alur login
 
@@ -126,7 +130,12 @@ File bersama hanya diubah satu orang.
 Cek bentrok saja tidak cukup: dua request bisa cek bersamaan, sama-sama melihat jadwal kosong,
 lalu sama-sama menyimpan. Karena itu baris ruangan dikunci dulu dengan `FOR UPDATE`, sehingga
 request kedua menunggu sampai yang pertama selesai. Diuji dengan 20 request bersamaan untuk
-slot yang sama: 1 berhasil, 19 ditolak, di database hanya ada 1 baris.
+slot yang sama: 1 berhasil, 19 ditolak, di database hanya ada 1 baris. Saat `FOR UPDATE` dicabut
+untuk percobaan, 8 dari 20 request lolos. Test-nya `TestBookingAPIConcurrent`.
+
+**Kenapa web dan API booking memakai fungsi yang sama?**
+Aturan jadwal, harga, kepemilikan, dan anti bentrok hanya ada di satu tempat (`bookings.go`).
+Kalau ditulis dua kali, salah satunya bisa lupa diperbarui dan menjadi celah.
 
 **Kenapa booking orang lain dijawab 404, bukan 403?**
 403 memberi tahu bahwa booking dengan id itu ada. 404 tidak membocorkan apa pun.
