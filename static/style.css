@@ -15,8 +15,12 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-padding-top: 24px; }
 
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   margin: 0;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.55;
@@ -26,7 +30,8 @@ body {
 
 h1, .brand, .room-name { font-family: Bevan, Rockwell, Georgia, serif; font-weight: 400; }
 h1 { margin: 0 0 12px; font-size: clamp(1.75rem, 5vw, 2.25rem); line-height: 1.2; }
-h2 { margin: 40px 0 12px; font-size: 1.3rem; }
+h2 { margin: 48px 0 12px; font-size: 1.35rem; }
+h2.first { margin-top: 0; }
 h3 { margin: 24px 0 8px; font-size: 1.05rem; }
 p { max-width: 65ch; }
 
@@ -34,13 +39,14 @@ a { color: var(--cherry); }
 :focus-visible { outline: 3px solid var(--cherry); outline-offset: 2px; }
 
 .container {
-  max-width: 1040px;
+  width: 100%;
+  max-width: 1120px;
   margin: 0 auto;
   padding: 0 20px;
 }
 
-main.container { padding-top: 40px; padding-bottom: 72px; }
-.narrow { max-width: 440px; }
+main.container { padding-top: 40px; padding-bottom: 88px; }
+.narrow { max-width: 440px; margin: 0 auto; }
 
 /* Navigasi */
 .topbar { color: #fff; background: var(--cherry); }
@@ -62,25 +68,150 @@ main.container { padding-top: 40px; padding-bottom: 72px; }
 
 /* Pembuka halaman awal, menyambung dengan navigasi */
 .hero { margin-top: -1px; color: #fff; background: var(--cherry); }
-.hero .container { padding-top: 48px; padding-bottom: 56px; }
-.hero h1 { max-width: 18ch; margin-bottom: 20px; text-wrap: balance; font-size: clamp(2.2rem, 7vw, 4rem); line-height: 1.1; }
+.hero .container {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 32px 56px;
+  align-items: center;
+  padding-top: 40px;
+  padding-bottom: 64px;
+}
+.hero h1 { max-width: 14ch; margin-bottom: 20px; text-wrap: balance; font-size: clamp(2.2rem, 5.6vw, 3.6rem); line-height: 1.1; }
 .hero p { margin: 0; font-size: 1.1rem; }
+.hero .hero-action { margin-top: 28px; }
+.hero .plot { color: #fff; stroke-width: 1.4; }
+
+/* Denah alat */
+.defs { position: absolute; width: 0; height: 0; }
+.plot {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--cherry);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.plot .wall { stroke-width: 3; }
+.plot .door { stroke-dasharray: 3 5; }
 
 /* Daftar ruangan */
 .rooms { margin: 0; padding: 0; list-style: none; }
 .rooms li {
   display: grid;
-  grid-template-columns: 5fr 6fr 180px;
-  gap: 8px 32px;
+  grid-template-columns: 270px 1fr auto;
+  gap: 16px 36px;
   align-items: center;
-  padding: 28px 0;
+  padding: 32px 0;
   border-bottom: 1px solid var(--line);
 }
+.rooms li:first-child { padding-top: 12px; }
 .rooms p { margin: 0 0 4px; }
-.room-name { margin: 0; font-size: 1.6rem; line-height: 1.2; }
+.room-plot { padding: 14px; background: var(--soft); border-radius: 4px; }
+.room-plot:hover { background: #efe6e4; }
+.room-name { margin: 0 0 6px; font-size: 1.6rem; line-height: 1.2; }
 .room-name a { color: var(--ink); text-decoration: none; }
 .room-name a:hover { color: var(--cherry); }
-.room-action { display: grid; gap: 8px; justify-items: end; }
+.room-action { display: grid; gap: 10px; justify-items: end; }
+.rooms .free-title { margin: 14px 0 6px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips a, .hours > * {
+  display: grid;
+  min-height: 44px;
+  padding: 0 12px;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #8f8280;
+  border-radius: 4px;
+  text-decoration: none;
+}
+.chips a:hover, .hours a:hover { color: var(--cherry); border-color: var(--cherry); }
+.chips .more { color: var(--cherry); border-color: transparent; text-decoration: underline; }
+
+/* Cara booking */
+.steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 40px; margin: 0; padding: 0; list-style-position: inside; }
+.steps strong { display: block; }
+.steps li::marker { font-family: Bevan, Rockwell, Georgia, serif; font-size: 1.5rem; color: var(--cherry); }
+
+/* Detail ruangan */
+.back { margin: 0 0 20px; }
+.detail { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px 56px; align-items: start; }
+.detail-plot { padding: 28px; background: var(--soft); border-radius: 4px; }
+.detail-info .price { font-size: 1.5rem; }
+.equipment { margin: 0; padding: 0; list-style: none; }
+.equipment li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+
+/* Pilih jadwal */
+.booking { display: grid; grid-template-columns: 1fr 320px; gap: 0 56px; align-items: start; margin-bottom: 24px; }
+.booking > * { min-width: 0; }
+.booking h2 { margin-top: 28px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.days a {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  min-height: 76px;
+  padding: 8px 4px;
+  color: var(--ink);
+  border: 1px solid #8f8280;
+  border-radius: 4px;
+  text-decoration: none;
+}
+.days a:hover { border-color: var(--cherry); }
+.days small { color: var(--cherry); font-weight: 600; }
+.days [aria-current], .days [aria-current] small, .hours a.picked { color: #fff; background: var(--cherry); border-color: var(--cherry); }
+.other-date { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 12px; }
+.other-date label { flex: 0 1 200px; margin: 0; }
+.other-date button { min-height: 44px; }
+.hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.hours .taken { color: var(--muted); background: var(--soft); border-color: var(--soft); text-decoration: line-through; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.legend i { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; border: 1px solid #8f8280; border-radius: 3px; }
+.legend i.picked { background: var(--cherry); border-color: var(--cherry); }
+.legend i.taken { background: var(--line); border-color: var(--line); }
+.summary { position: sticky; top: 24px; padding: 24px; background: var(--soft); border-radius: 4px; }
+.summary h2 { margin-top: 0; }
+.summary dl { margin: 0 0 20px; }
+.summary dl div { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.summary dt { color: var(--muted); }
+.summary dd { margin: 0; font-weight: 600; }
+.summary .price { font-size: 1.5rem; }
+
+/* Dashboard */
+.page-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.page-head h1 { margin: 0; }
+.booking-item {
+  display: grid;
+  grid-template-columns: 1fr auto 300px;
+  gap: 12px 40px;
+  align-items: center;
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+}
+.booking-item p { margin: 0; }
+.booking-action { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: flex-end; }
+summary { padding: 10px 0; color: var(--cherry); cursor: pointer; }
+
+.empty { padding: 56px 0; text-align: center; }
+.empty p { margin: 0 auto 20px; }
+
+/* Kaki halaman */
+.footer { margin-top: auto; color: #fff; background: var(--ink); }
+.footer .container { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; padding-top: 36px; padding-bottom: 36px; }
+.footer p { margin: 0; }
+.footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.footer a { color: #fff; }
+.footer :focus-visible { outline-color: #fff; }
+
+/* Teks untuk pembaca layar */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.skip { position: absolute; left: -999px; padding: 8px 12px; background: #fff; }
+.skip:focus { left: 8px; top: 8px; z-index: 1; }
+
 .price { font-size: 1.1rem; font-weight: 700; }
 .price .muted { font-size: 1rem; font-weight: 400; }
 
@@ -123,6 +254,11 @@ button, .button {
   text-decoration: none;
 }
 button:hover, .button:hover { background: var(--cherry-dark); }
+button.plain, .button.plain { color: var(--cherry); background: #fff; }
+button.plain:hover, .button.plain:hover { background: var(--soft); }
+.button.light, .topbar .button.light { color: var(--cherry); background: #fff; border-color: #fff; }
+.button.light:hover { background: var(--soft); }
+.button.wide, button.wide { width: 100%; text-align: center; }
 button.danger { color: var(--cherry); background: #fff; }
 button.danger:hover { background: var(--soft); }
 button.link { padding: 0; font-weight: 400; background: none; border: 0; }
@@ -148,9 +284,20 @@ td form { margin: 0; }
 .grow { flex: 1 1 320px; }
 .map { width: 100%; height: 340px; border: 0; }
 
-@media (max-width: 720px) {
-  main.container { padding-top: 28px; }
-  .hero .container { padding-top: 28px; padding-bottom: 36px; }
-  .rooms li { grid-template-columns: 1fr; padding: 24px 0; }
+@media (max-width: 860px) {
+  .booking, .detail, .hero .container { grid-template-columns: 1fr; }
+  .hero .plot { display: none; } /* ruangan pertama langsung tampil di bawahnya */
+  .summary { position: static; margin-top: 28px; }
+  .rooms li { grid-template-columns: 1fr; }
   .room-action { display: flex; align-items: center; justify-content: space-between; }
+  .booking-item { grid-template-columns: 1fr; }
+  .booking-action { justify-content: flex-start; }
+}
+
+@media (max-width: 720px) {
+  main.container { padding-top: 28px; padding-bottom: 64px; }
+  .hero .container { padding-top: 24px; padding-bottom: 36px; }
+  .steps ol { grid-template-columns: 1fr; }
+  .days { grid-template-columns: repeat(14, 84px); padding: 4px 4px 12px; margin: 0 -4px; overflow-x: auto; }
+  .detail-plot { padding: 16px; }
 }

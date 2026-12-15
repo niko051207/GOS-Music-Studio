@@ -1,0 +1,52 @@
+{{define "content"}}
+<div class="page-head">
+  <h1>Halo, {{.User.Name}}</h1>
+  <a class="button" href="/#ruangan">Booking baru</a>
+</div>
+
+<h2>Booking mendatang</h2>
+{{range .Data.Upcoming}}
+<article class="booking-item">
+  <div>
+    <h3 class="room-name">{{.RoomName}}</h3>
+    <p>{{tanggal .Date}}, {{jam .StartHour}} sampai {{jam .EndHour}}</p>
+  </div>
+  <span class="price">{{rupiah .TotalPrice}}</span>
+  <div class="booking-action">
+    {{if .CanChange}}
+    <a class="button plain" href="/bookings/{{.ID}}/edit">Ubah jadwal</a>
+    <details>
+      <summary>Batalkan</summary>
+      <form method="post" action="/bookings/{{.ID}}/cancel">
+        <button type="submit" class="danger">Ya, batalkan booking</button>
+      </form>
+    </details>
+    {{else}}<span class="badge">Sedang berlangsung</span>{{end}}
+  </div>
+</article>
+{{else}}
+<p>Belum ada booking mendatang. <a href="/#ruangan">Pilih ruangan</a> untuk mulai.</p>
+{{end}}
+
+<h2>Riwayat</h2>
+{{if .Data.History}}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Ruangan</th><th>Tanggal</th><th>Jam</th><th>Total</th><th>Status</th></tr></thead>
+    <tbody>
+      {{range .Data.History}}
+      <tr>
+        <td>{{.RoomName}}</td>
+        <td>{{tanggal .Date}}</td>
+        <td>{{jam .StartHour}} sampai {{jam .EndHour}}</td>
+        <td>{{rupiah .TotalPrice}}</td>
+        <td>{{if eq .Status "booked"}}<a href="/segera/ulasan">Tulis ulasan</a>{{else}}<span class="badge">Dibatalkan</span>{{end}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+<p class="muted">Belum ada riwayat.</p>
+{{end}}
+{{end}}

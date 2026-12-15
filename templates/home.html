@@ -1,22 +1,36 @@
 {{define "hero"}}
 <section class="hero">
   <div class="container">
-    <h1>Sewa ruang latihan dan rekaman per jam</h1>
-    <p>Buka setiap hari, 09.00 sampai 22.00 WIB.</p>
-    {{with .Data}}{{with .Address}}<p>{{.}}</p>{{end}}{{end}}
+    <div>
+      <h1>Sewa ruang latihan dan rekaman per jam</h1>
+      <p>Buka setiap hari, 09.00 sampai 22.00 WIB.</p>
+      {{with .Data}}{{with .Address}}<p>{{.}}</p>{{end}}{{end}}
+      <p class="hero-action"><a class="button light" href="#ruangan">Lihat jam kosong</a></p>
+    </div>
+    {{with .Data}}{{with .Rooms}}{{with index . 0}}{{template "denah" .Equipment}}{{end}}{{end}}{{end}}
   </div>
 </section>
 {{end}}
 
 {{define "content"}}
 {{with .Data}}
-<ul class="rooms" aria-label="Daftar ruangan">
+<h2 id="ruangan" class="first">Ruangan</h2>
+<ul class="rooms">
   {{range .Rooms}}
+  {{$room := .}}
   <li>
-    <h2 class="room-name"><a href="/rooms/{{.ID}}">{{.Name}}</a></h2>
+    <a class="room-plot" href="/rooms/{{.ID}}" tabindex="-1" aria-hidden="true">{{template "denah" .Equipment}}</a>
     <div>
+      <h3 class="room-name"><a href="/rooms/{{.ID}}">{{.Name}}</a></h3>
       <p>{{.Description}}</p>
-      <a href="/rooms/{{.ID}}">Lihat alat dan ulasan</a>
+      {{if .Equipment}}<p class="muted">{{range $i, $e := .Equipment}}{{if $i}}, {{end}}{{$e.Name}}{{if gt $e.Quantity 1}} ({{$e.Quantity}}){{end}}{{end}}</p>{{end}}
+      {{with index $.Data.Free .ID}}
+      <p class="free-title">Kosong {{$.Data.FreeText}}, {{len .}} jam</p>
+      <div class="chips">
+        {{range $i, $h := .}}{{if lt $i 5}}<a href="/bookings/new?room={{$room.ID}}&amp;date={{$.Data.FreeDate}}&amp;start={{$h}}&amp;end={{add $h 1}}#jadwal" aria-label="{{$room.Name}} jam {{jam $h}}">{{jam $h}}</a>{{end}}{{end}}
+        {{if gt (len .) 5}}<a class="more" href="/bookings/new?room={{$room.ID}}&amp;date={{$.Data.FreeDate}}#jadwal" aria-label="Semua jam {{$room.Name}}">Semua jam</a>{{end}}
+      </div>
+      {{end}}
     </div>
     <div class="room-action">
       <span class="price">{{rupiah .PricePerHour}} <span class="muted">per jam</span></span>
@@ -27,6 +41,15 @@
   <li>Belum ada ruangan.</li>
   {{end}}
 </ul>
+
+<section class="steps">
+  <h2>Cara booking</h2>
+  <ol>
+    <li><strong>Pilih ruangan</strong> Lihat alat dan jam yang masih kosong.</li>
+    <li><strong>Pilih tanggal dan jam</strong> Total harga langsung terlihat.</li>
+    <li><strong>Datang dan main</strong> Jadwal bisa diubah atau dibatalkan sebelum jam mulai.</li>
+  </ol>
+</section>
 
 {{if .MapURL}}
 <h2>Lokasi studio</h2>
