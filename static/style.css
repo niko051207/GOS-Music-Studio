@@ -46,7 +46,8 @@ a { color: var(--cherry); }
 }
 
 main.container { padding-top: 40px; padding-bottom: 88px; }
-.narrow { max-width: 440px; margin: 0 auto; }
+.medium { max-width: 720px; }
+img { display: block; width: 100%; height: auto; }
 
 /* Navigasi */
 .topbar { color: #fff; background: var(--cherry); }
@@ -61,25 +62,20 @@ main.container { padding-top: 40px; padding-bottom: 88px; }
 }
 .topbar a, .topbar .link { color: #fff; text-decoration: none; }
 .topbar .menu a:hover, .topbar .link:hover { text-decoration: underline; text-underline-offset: 4px; }
+.topbar .menu [aria-current] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .topbar :focus-visible { outline-color: #fff; }
 .brand { font-size: 1.15rem; }
 .menu { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; }
 .menu form { margin: 0; }
 
 /* Pembuka halaman awal, menyambung dengan navigasi */
-.hero { margin-top: -1px; color: #fff; background: var(--cherry); }
-.hero .container {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 32px 56px;
-  align-items: center;
-  padding-top: 40px;
-  padding-bottom: 64px;
-}
-.hero h1 { max-width: 14ch; margin-bottom: 20px; text-wrap: balance; font-size: clamp(2.2rem, 5.6vw, 3.6rem); line-height: 1.1; }
+.hero { position: relative; margin-top: -1px; color: #fff; background: var(--cherry); }
+.hero .container { padding-top: 56px; padding-bottom: 72px; }
+.hero .container > div { width: 44%; }
+.hero > img { position: absolute; top: 0; right: 0; width: 50%; height: 100%; object-fit: cover; }
+.hero h1 { margin-bottom: 20px; font-size: clamp(2.2rem, 4.8vw, 3.5rem); line-height: 1.1; text-wrap: balance; }
 .hero p { margin: 0; font-size: 1.1rem; }
 .hero .hero-action { margin-top: 28px; }
-.hero .plot { color: #fff; stroke-width: 1.4; }
 
 /* Denah alat */
 .defs { position: absolute; width: 0; height: 0; }
@@ -101,7 +97,7 @@ main.container { padding-top: 40px; padding-bottom: 88px; }
 .rooms { margin: 0; padding: 0; list-style: none; }
 .rooms li {
   display: grid;
-  grid-template-columns: 270px 1fr auto;
+  grid-template-columns: 300px 1fr auto;
   gap: 16px 36px;
   align-items: center;
   padding: 32px 0;
@@ -109,8 +105,8 @@ main.container { padding-top: 40px; padding-bottom: 88px; }
 }
 .rooms li:first-child { padding-top: 12px; }
 .rooms p { margin: 0 0 4px; }
-.room-plot { padding: 14px; background: var(--soft); border-radius: 4px; }
-.room-plot:hover { background: #efe6e4; }
+.room-plot { overflow: hidden; background: var(--soft); border-radius: 4px; }
+.room-plot .plot { padding: 14px; }
 .room-name { margin: 0 0 6px; font-size: 1.6rem; line-height: 1.2; }
 .room-name a { color: var(--ink); text-decoration: none; }
 .room-name a:hover { color: var(--cherry); }
@@ -140,7 +136,9 @@ main.container { padding-top: 40px; padding-bottom: 88px; }
 /* Detail ruangan */
 .back { margin: 0 0 20px; }
 .detail { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px 56px; align-items: start; }
-.detail-plot { padding: 28px; background: var(--soft); border-radius: 4px; }
+.detail-photo { overflow: hidden; background: var(--soft); border-radius: 4px; }
+.detail-photo .plot { padding: 28px; }
+.detail-plot { margin-top: 24px; padding: 28px; background: var(--soft); border-radius: 4px; }
 .detail-info .price { font-size: 1.5rem; }
 .equipment { margin: 0; padding: 0; list-style: none; }
 .equipment li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -182,7 +180,7 @@ main.container { padding-top: 40px; padding-bottom: 88px; }
 .summary .price { font-size: 1.5rem; }
 
 /* Dashboard */
-.page-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+.page-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-bottom: 24px; }
 .page-head h1 { margin: 0; }
 .booking-item {
   display: grid;
@@ -199,10 +197,15 @@ summary { padding: 10px 0; color: var(--cherry); cursor: pointer; }
 .empty { padding: 56px 0; text-align: center; }
 .empty p { margin: 0 auto 20px; }
 
+/* Masuk dan daftar */
+.auth { display: grid; grid-template-columns: 1fr 1.2fr; gap: 56px; align-items: stretch; }
+.auth > img { height: 100%; min-height: 480px; object-fit: cover; border-radius: 4px; }
+
 /* Kaki halaman */
 .footer { margin-top: auto; color: #fff; background: var(--ink); }
 .footer .container { display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; padding-top: 36px; padding-bottom: 36px; }
 .footer p { margin: 0; }
+.footer .credit { margin-top: 12px; max-width: 52ch; color: #cfc4c2; font-size: 0.9rem; }
 .footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .footer a { color: #fff; }
 .footer :focus-visible { outline-color: #fff; }
@@ -264,7 +267,7 @@ button.danger:hover { background: var(--soft); }
 button.link { padding: 0; font-weight: 400; background: none; border: 0; }
 
 /* Pesan */
-.error, .success { padding: 12px 14px; border-radius: 4px; }
+.error, .success { margin: 0 0 24px; padding: 12px 14px; border-radius: 4px; }
 .error { color: #7a1219; background: #fbe6e7; }
 .success { color: #14532d; background: #e0f2e5; }
 .muted { color: var(--muted); }
@@ -285,8 +288,10 @@ td form { margin: 0; }
 .map { width: 100%; height: 340px; border: 0; }
 
 @media (max-width: 860px) {
-  .booking, .detail, .hero .container { grid-template-columns: 1fr; }
-  .hero .plot { display: none; } /* ruangan pertama langsung tampil di bawahnya */
+  .booking, .detail, .auth { grid-template-columns: 1fr; }
+  .hero .container > div { width: auto; }
+  .hero > img { position: static; width: 100%; height: 240px; }
+  .auth > img { display: none; }
   .summary { position: static; margin-top: 28px; }
   .rooms li { grid-template-columns: 1fr; }
   .room-action { display: flex; align-items: center; justify-content: space-between; }
@@ -300,4 +305,5 @@ td form { margin: 0; }
   .steps ol { grid-template-columns: 1fr; }
   .days { grid-template-columns: repeat(14, 84px); padding: 4px 4px 12px; margin: 0 -4px; overflow-x: auto; }
   .detail-plot { padding: 16px; }
+  .detail-info { margin-top: 16px; }
 }

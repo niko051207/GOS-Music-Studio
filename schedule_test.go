@@ -102,6 +102,15 @@ func TestSplitBookings(t *testing.T) {
 	}
 }
 
+func TestRoomPhoto(t *testing.T) {
+	if got := roomPhoto(1); got != "/static/img/ruang-1.jpg" {
+		t.Errorf("roomPhoto(1) = %q", got)
+	}
+	if got := roomPhoto(999); got != "" {
+		t.Errorf("ruangan tanpa foto = %q, want kosong", got)
+	}
+}
+
 func TestPlaceholder(t *testing.T) {
 	if err := loadTemplates(); err != nil {
 		t.Fatal(err)
@@ -133,7 +142,7 @@ func TestRenderBookingAndDashboard(t *testing.T) {
 		{"bookings_form", bookingForm{BookingID: 9, Locked: true, Error: "Tidak bisa diubah"}, []string{"Tidak bisa diubah"}},
 		{"dashboard", dashboardData{Upcoming: []dashboardItem{{b, true}}, History: []dashboardItem{{b, false}}},
 			[]string{"/bookings/9/edit", "/bookings/9/cancel", "/segera/ulasan"}},
-		{"dashboard", dashboardData{}, []string{"Belum ada booking"}},
+		{"dashboard", dashboardData{Notice: bookingNotices["booked"]}, []string{"Belum ada booking", "Booking berhasil"}},
 	}
 	for _, tt := range tests {
 		w := httptest.NewRecorder()

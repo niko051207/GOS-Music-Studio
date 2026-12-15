@@ -1,4 +1,7 @@
+{{define "title"}}Dashboard | GOS Music Studio{{end}}
+
 {{define "content"}}
+{{with .Data.Notice}}<p class="success" role="status">{{.}}</p>{{end}}
 <div class="page-head">
   <h1>Halo, {{.User.Name}}</h1>
   <a class="button" href="/#ruangan">Booking baru</a>

@@ -1,8 +1,12 @@
+{{define "title"}}Kelola ruangan | GOS Music Studio{{end}}
+
 {{define "content"}}
 {{with .Data}}
-<h1>Kelola ruangan</h1>
-{{with .Notice}}<p class="success">{{.}}</p>{{end}}
-<p><a class="button" href="/admin/rooms/new">Tambah ruangan</a></p>
+{{with .Notice}}<p class="success" role="status">{{.}}</p>{{end}}
+<div class="page-head">
+  <h1>Kelola ruangan</h1>
+  <a class="button" href="/admin/rooms/new">Tambah ruangan</a>
+</div>
 
 <div class="table-wrap">
   <table>
@@ -17,7 +21,7 @@
         <td>{{if .IsActive}}Aktif{{else}}<span class="badge">Nonaktif</span>{{end}}</td>
         <td>
           <div class="row">
-            <a class="button" href="/admin/rooms/{{.ID}}/edit">Ubah</a>
+            <a class="button plain" href="/admin/rooms/{{.ID}}/edit">Ubah</a>
             <form method="post" action="/admin/rooms/{{.ID}}/delete">
               <button type="submit" class="danger">Hapus</button>
             </form>

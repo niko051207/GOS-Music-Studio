@@ -1,3 +1,5 @@
+{{define "title"}}{{if .Data.BookingID}}Ubah jadwal{{else}}Booking{{end}} {{.Data.Room.Name}} | GOS Music Studio{{end}}
+
 {{define "content"}}
 {{with .Data}}
 <p class="back">{{if .BookingID}}<a href="/dashboard">&larr; Dashboard</a>{{else}}<a href="/rooms/{{.Room.ID}}">&larr; {{.Room.Name}}</a>{{end}}</p>

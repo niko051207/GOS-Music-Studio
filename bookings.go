@@ -81,7 +81,7 @@ func (a *App) createBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard?msg=booked", http.StatusSeeOther)
 }
 
 func (a *App) editBookingPage(w http.ResponseWriter, r *http.Request) {
@@ -119,7 +119,7 @@ func (a *App) rescheduleBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard?msg=changed", http.StatusSeeOther)
 }
 
 func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +131,7 @@ func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard?msg=cancelled", http.StatusSeeOther)
 }
 
 // ownedBookingForm mengisi form dari booking milik user yang login.

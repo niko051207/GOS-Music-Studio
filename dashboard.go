@@ -20,7 +20,15 @@ type dashboardItem struct {
 	CanChange bool
 }
 
+// Pesan setelah aksi booking. Hanya kunci ini yang diterima dari query string.
+var bookingNotices = map[string]string{
+	"booked":    "Booking berhasil. Sampai ketemu di studio.",
+	"changed":   "Jadwal booking sudah diubah.",
+	"cancelled": "Booking dibatalkan.",
+}
+
 type dashboardData struct {
+	Notice   string
 	Upcoming []dashboardItem // yang paling dekat di atas
 	History  []dashboardItem // yang terbaru di atas
 }
@@ -31,7 +39,9 @@ func (a *App) dashboardPage(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	render(w, r, "dashboard", splitBookings(list, time.Now()))
+	data := splitBookings(list, time.Now())
+	data.Notice = bookingNotices[r.URL.Query().Get("msg")]
+	render(w, r, "dashboard", data)
 }
 
 // splitBookings memisahkan booking aktif yang belum selesai dari riwayat.

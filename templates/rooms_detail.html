@@ -1,9 +1,11 @@
+{{define "title"}}{{.Data.Room.Name}} | GOS Music Studio{{end}}
+
 {{define "content"}}
 {{with .Data}}
 <p class="back"><a href="/">&larr; Semua ruangan</a></p>
 <div class="detail">
   {{with .Room}}
-  <div class="detail-plot">{{template "denah" .Equipment}}</div>
+  <div class="detail-photo">{{with roomPhoto .ID}}<img src="{{.}}" alt="" width="1200" height="800">{{else}}{{template "denah" .Equipment}}{{end}}</div>
   <div class="detail-info">
     <h1>{{.Name}} {{if not .IsActive}}<span class="badge">Nonaktif</span>{{end}}</h1>
     <p>{{.Description}}</p>
@@ -18,6 +20,7 @@
     <ul class="equipment">
       {{range .Equipment}}<li><span>{{.Name}}</span> <span class="muted">{{.Quantity}} buah</span></li>{{end}}
     </ul>
+    {{if roomPhoto .ID}}<div class="detail-plot">{{template "denah" .Equipment}}</div>{{end}}
     {{else}}
     <p class="muted">Belum ada daftar alat.</p>
     {{end}}

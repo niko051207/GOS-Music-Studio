@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>GOS Music Studio</title>
+  <title>{{block "title" .}}GOS Music Studio{{end}}</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -47,16 +47,16 @@
     <nav class="container" aria-label="Menu utama">
       <a class="brand" href="/">GOS Music Studio</a>
       <div class="menu">
-        <a href="/">Ruangan</a>
-        <a href="/segera/galeri">Galeri</a>
+        <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Ruangan</a>
+        <a href="/segera/galeri"{{if eq .Path "/segera/galeri"}} aria-current="page"{{end}}>Galeri</a>
         {{if .User}}
-          <a href="/dashboard">Dashboard</a>
-          {{if eq .User.Role "admin"}}<a href="/admin/rooms">Kelola</a>{{end}}
+          <a href="/dashboard"{{if eq .Path "/dashboard"}} aria-current="page"{{end}}>Dashboard</a>
+          {{if eq .User.Role "admin"}}<a href="/admin/rooms"{{if eq .Path "/admin/rooms"}} aria-current="page"{{end}}>Kelola</a>{{end}}
           <form method="post" action="/logout">
             <button type="submit" class="link">Keluar</button>
           </form>
         {{else}}
-          <a href="/login">Masuk</a>
+          <a href="/login"{{if eq .Path "/login"}} aria-current="page"{{end}}>Masuk</a>
           <a class="button light" href="/register">Daftar</a>
         {{end}}
       </div>
@@ -74,6 +74,7 @@
       <div>
         <p class="brand">GOS Music Studio</p>
         <p>Buka setiap hari, 09.00 sampai 22.00 WIB.</p>
+        <p class="credit">Proyek kuliah, terinspirasi IGOS Music Studio di Surabaya. Bukan situs resminya. Foto ilustrasi dari Unsplash.</p>
       </div>
       <nav aria-label="Menu bawah">
         <a href="/">Ruangan</a>

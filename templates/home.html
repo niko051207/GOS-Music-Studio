@@ -7,8 +7,8 @@
       {{with .Data}}{{with .Address}}<p>{{.}}</p>{{end}}{{end}}
       <p class="hero-action"><a class="button light" href="#ruangan">Lihat jam kosong</a></p>
     </div>
-    {{with .Data}}{{with .Rooms}}{{with index . 0}}{{template "denah" .Equipment}}{{end}}{{end}}{{end}}
   </div>
+  <img src="/static/img/beranda.jpg" alt="" width="1400" height="1100">
 </section>
 {{end}}
 
@@ -19,7 +19,7 @@
   {{range .Rooms}}
   {{$room := .}}
   <li>
-    <a class="room-plot" href="/rooms/{{.ID}}" tabindex="-1" aria-hidden="true">{{template "denah" .Equipment}}</a>
+    <a class="room-plot" href="/rooms/{{.ID}}" tabindex="-1" aria-hidden="true">{{with roomPhoto .ID}}<img src="{{.}}" alt="" width="1200" height="800" loading="lazy">{{else}}{{template "denah" .Equipment}}{{end}}</a>
     <div>
       <h3 class="room-name"><a href="/rooms/{{.ID}}">{{.Name}}</a></h3>
       <p>{{.Description}}</p>
