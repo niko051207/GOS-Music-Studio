@@ -61,7 +61,8 @@ Butuh Go 1.25 atau lebih baru, dan MySQL 8 (misalnya dari Laragon) yang sudah be
 | `dashboard.go` | dashboard, ulasan, dan cuaca | Anggota 3 |
 | `dashboard_api.go` | API dashboard dan ulasan | Anggota 3 |
 | `templates/` | `layout.html` dan satu file per halaman | sesuai fitur |
-| `static/style.css` | tampilan | bersama |
+| `static/bootstrap.min.css` | Bootstrap 5.3.9, jangan diubah | bersama |
+| `static/style.css` | warna cherry, font judul, hero, pilihan tanggal dan jam | bersama |
 | `schema.sql`, `seed.sql` | tabel dan data contoh | bersama |
 
 Halaman baru: buat `templates/<nama>.html` berisi `{{define "content"}} ... {{end}}`,

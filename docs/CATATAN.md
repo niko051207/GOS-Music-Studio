@@ -36,6 +36,7 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 16 Des | #7, #8 | `dashboard` | #22 | Dashboard (mendatang, riwayat, cuaca Open-Meteo), ulasan, API dashboard dan ulasan, test |
 | 16 Des | #21 | `desain/tampilan-lengkap` | #23 | Tampilan baru semua halaman, pilihan tanggal dan jam, denah alat, foto ruangan |
 | 16 Des | #24 | `fitur/persetujuan-booking` | #25 | Persetujuan booking oleh admin, batas 90 hari, tutup di hari libur, jam on/off, dan perbaikan keamanan |
+| 16 Des | — | `desain/bootstrap` | — | Bootstrap 5.3.9 untuk semua halaman, `style.css` dipangkas, denah alat dan halaman "Lupa password" dihapus |
 
 ## 3. Keamanan
 
@@ -125,6 +126,11 @@ COMMIT, status pending             <- kunci dilepas, yang menunggu lanjut dan me
 **Kenapa tidak pakai framework?**
 `net/http` di Go sudah mendukung route dengan method dan parameter (`GET /rooms/{id}`).
 Lebih sedikit dependensi berarti lebih sedikit kode pihak ketiga yang perlu dipercaya.
+
+**Kenapa Bootstrap disimpan di `static/`, bukan dari CDN?**
+CSP hanya mengizinkan CSS dari server sendiri. Dengan file lokal, CSP tidak perlu dilonggarkan dan
+tampilan tetap jalan tanpa internet. JavaScript Bootstrap tidak dipasang karena tidak dibutuhkan:
+menu selalu terbuka, dan bagian buka-tutup memakai tag HTML `<details>`.
 
 **Kenapa token di database di-hash, padahal token sudah acak?**
 Kalau isi tabel `sessions` bocor, penyerang hanya mendapat hash. Hash tidak bisa dipakai
