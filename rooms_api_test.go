@@ -104,9 +104,7 @@ func TestUpdateRoomInvalidInputReturns400(t *testing.T) {
 func testHandler(a *App) http.Handler {
 	mux := http.NewServeMux()
 	a.registerRoomAPIRoutes(mux)
-	// CATATAN: kalau currentUser membaca user dari context, bungkus mux di sini
-	// dengan middleware session yang dipakai main.go (mis. a.withSession(mux)).
-	return mux
+	return a.loadUser(mux)
 }
 
 func createTestUser(t *testing.T, db *sql.DB, role string) string {

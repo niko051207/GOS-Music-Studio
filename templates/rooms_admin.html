@@ -1,10 +1,38 @@
-{{define "title"}}Kelola ruangan | GOS Music Studio{{end}}
+{{define "title"}}Dashboard | GOS Music Studio{{end}}
 
 {{define "content"}}
 {{with .Data}}
 {{with .Notice}}<p class="success" role="status">{{.}}</p>{{end}}
-<div class="page-head">
-  <h1>Kelola ruangan</h1>
+{{with .Error}}<p class="error" role="alert">{{.}}</p>{{end}}
+<h1>Dashboard</h1>
+
+<h2>Menunggu persetujuan{{with .Requests}} ({{len .}}){{end}}</h2>
+{{range .Requests}}
+{{$slot := .Requested}}
+<article class="booking-item">
+  <div>
+    <h3 class="room-name">{{.RoomName}}</h3>
+    {{if eq .Kind "new"}}<p><span class="badge">Booking baru</span> {{$slot}}</p>
+    {{else if eq .Kind "cancel"}}<p><span class="badge">Pembatalan</span> {{$slot}}</p>
+    {{else}}<p><span class="badge">Ubah jadwal</span> {{$slot}}</p><p class="muted">Sebelumnya {{.Current}}, {{rupiah .TotalPrice}}</p>{{end}}
+    <p class="muted">{{.CustomerName}}, {{.CustomerEmail}}</p>
+  </div>
+  <span class="price">{{if eq .Kind "reschedule"}}{{rupiah .NewTotalPrice}}{{else}}{{rupiah .TotalPrice}}{{end}}</span>
+  <form method="post" action="/admin/bookings/{{.ID}}/approve" class="booking-action">
+    <input type="hidden" name="kind" value="{{.Kind}}">
+    <input type="hidden" name="date" value="{{$slot.Date.Format "2006-01-02"}}">
+    <input type="hidden" name="start_hour" value="{{$slot.StartHour}}">
+    <input type="hidden" name="end_hour" value="{{$slot.EndHour}}">
+    <button type="submit">Setujui</button>
+    <button type="submit" class="danger" formaction="/admin/bookings/{{.ID}}/reject">Tolak</button>
+  </form>
+</article>
+{{else}}
+<p class="muted">Tidak ada permintaan.</p>
+{{end}}
+
+<div class="page-head section">
+  <h2>Ruangan</h2>
   <a class="button" href="/admin/rooms/new">Tambah ruangan</a>
 </div>
 
@@ -22,9 +50,12 @@
         <td>
           <div class="row">
             <a class="button plain" href="/admin/rooms/{{.ID}}/edit">Ubah</a>
-            <form method="post" action="/admin/rooms/{{.ID}}/delete">
-              <button type="submit" class="danger">Hapus</button>
-            </form>
+            <details>
+              <summary>Hapus</summary>
+              <form method="post" action="/admin/rooms/{{.ID}}/delete">
+                <button type="submit" class="danger">Ya, hapus {{.Name}}</button>
+              </form>
+            </details>
           </div>
         </td>
       </tr>

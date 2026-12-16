@@ -41,6 +41,8 @@ func TestValidateSlot(t *testing.T) {
 		{"besok sepanjang jam buka", tomorrow, 9, 22, true},
 		{"hari ini setelah sekarang", today, 11, 13, true},
 		{"hari ini jam sedang berjalan", today, 10, 12, false},
+		{"tepat 90 hari lagi", today.AddDate(0, 0, 90), 9, 22, true},
+		{"91 hari lagi", today.AddDate(0, 0, 91), 9, 10, false},
 		{"kemarin", today.AddDate(0, 0, -1), 14, 15, false},
 		{"sebelum buka", tomorrow, 8, 10, false},
 		{"lewat tutup", tomorrow, 21, 23, false},
@@ -119,8 +121,13 @@ func TestHolidayCacheFailure(t *testing.T) {
 		t.Errorf("forYear saat API gagal = %v, want nil", days)
 	}
 	h.forYear(context.Background(), year)
+	if calls != 1 {
+		t.Errorf("API dipanggil %d kali, want 1 (belum satu menit sejak gagal)", calls)
+	}
+	h.failedAt = time.Now().Add(-holidayRetryAfter)
+	h.forYear(context.Background(), year)
 	if calls != 2 {
-		t.Errorf("API dipanggil %d kali, want 2 (kegagalan tidak disimpan)", calls)
+		t.Errorf("API dipanggil %d kali, want 2 (dicoba lagi setelah satu menit)", calls)
 	}
 }
 
@@ -135,6 +142,10 @@ func TestBookingCanChange(t *testing.T) {
 		{"belum mulai", Booking{Date: today, StartHour: 11, Status: "booked"}, true},
 		{"sedang berjalan", Booking{Date: today, StartHour: 10, Status: "booked"}, false},
 		{"sudah dibatalkan", Booking{Date: today, StartHour: 15, Status: "cancelled"}, false},
+		{"belum disetujui", Booking{Date: today, StartHour: 11, Status: "pending"}, true},
+		{"ditolak", Booking{Date: today, StartHour: 11, Status: "rejected"}, false},
+		{"menunggu ubah jadwal", Booking{Date: today, StartHour: 11, Status: "booked", Request: reqReschedule}, false},
+		{"permintaan ditolak", Booking{Date: today, StartHour: 11, Status: "booked", Request: reqCancelRejected}, true},
 	}
 	for _, tt := range tests {
 		if got := tt.b.canChange(now); got != tt.want {

@@ -28,6 +28,8 @@ func (a *App) registerBookingRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /bookings/{id}/edit", requireLogin(a.editBookingPage))
 	mux.HandleFunc("POST /bookings/{id}", requireLogin(a.rescheduleBookingWeb))
 	mux.HandleFunc("POST /bookings/{id}/cancel", requireLogin(a.cancelBookingWeb))
+	mux.HandleFunc("POST /admin/bookings/{id}/approve", requireAdmin(a.approveBookingWeb))
+	mux.HandleFunc("POST /admin/bookings/{id}/reject", requireAdmin(a.rejectBookingWeb))
 
 	a.registerBookingAPIRoutes(mux)
 }
@@ -39,13 +41,20 @@ type bookingForm struct {
 	Date      string
 	StartHour int
 	EndHour   int
-	Locked    bool // booking sudah dimulai atau dibatalkan
+	Pending   bool // booking lama yang belum disetujui admin
+	Locked    bool // booking tidak bisa diubah, alasannya di Error
 	Error     string
+
+	// Jam yang dinyalakan. nil berarti memakai StartHour dan EndHour.
+	Selected map[int]bool
 
 	// Diisi fillSchedule.
 	DateText string
 	MinDate  string
-	Holiday  string // nama hari libur pada tanggal yang dipilih
+	MaxDate  string
+	Holiday  string // nama hari libur pada tanggal yang dipilih, studio tutup
+	OffList  bool   // tanggal yang dipilih tidak ada di Days
+	Gap      string // petunjuk kalau jam yang dinyalakan belum berurutan
 	Days     []dayOption
 	Hours    []hourOption
 	Duration int
@@ -59,7 +68,7 @@ func (a *App) newBookingPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	form := bookingForm{Room: room, Date: r.URL.Query().Get("date")}
-	form.StartHour, form.EndHour = queryHours(r.URL.Query())
+	form.Selected = queryHours(r.URL.Query())
 	a.showBookingForm(w, r, http.StatusOK, form)
 }
 
@@ -90,13 +99,10 @@ func (a *App) editBookingPage(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	if form.Locked {
-		form.Error = errCannotChange.Error()
-	}
 	// Tanpa tanggal di link, form menampilkan jadwal booking sekarang.
 	if date := r.URL.Query().Get("date"); date != "" {
 		form.Date = date
-		form.StartHour, form.EndHour = queryHours(r.URL.Query())
+		form.Selected = queryHours(r.URL.Query())
 	}
 	a.showBookingForm(w, r, http.StatusOK, form)
 }
@@ -119,7 +125,11 @@ func (a *App) rescheduleBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard?msg=changed", http.StatusSeeOther)
+	msg := "change-requested"
+	if form.Pending {
+		msg = "changed"
+	}
+	http.Redirect(w, r, "/dashboard?msg="+msg, http.StatusSeeOther)
 }
 
 func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +141,11 @@ func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard?msg=cancelled", http.StatusSeeOther)
+	msg := "cancel-requested"
+	if form.Pending {
+		msg = "cancelled"
+	}
+	http.Redirect(w, r, "/dashboard?msg="+msg, http.StatusSeeOther)
 }
 
 // ownedBookingForm mengisi form dari booking milik user yang login.
@@ -148,14 +162,18 @@ func (a *App) ownedBookingForm(r *http.Request) (bookingForm, error) {
 	if err != nil {
 		return bookingForm{}, err
 	}
-	return bookingForm{
+	form := bookingForm{
 		BookingID: b.ID,
 		Room:      room,
 		Date:      b.Date.Format(time.DateOnly),
 		StartHour: b.StartHour,
 		EndHour:   b.EndHour,
-		Locked:    !b.canChange(time.Now()),
-	}, nil
+		Pending:   b.Status == "pending",
+	}
+	if err := b.changeError(time.Now()); err != nil {
+		form.Locked, form.Error = true, err.Error()
+	}
+	return form, nil
 }
 
 // formSlot mengambil tanggal dan jam dari form. Jam yang bukan angka menjadi 0
@@ -172,9 +190,9 @@ func (a *App) bookingFailed(w http.ResponseWriter, r *http.Request, form booking
 	var userErr bookingError
 	switch {
 	case errors.Is(err, errBookingNotFound):
-		http.NotFound(w, r)
+		notFoundPage(w, r)
 	case errors.Is(err, errRoomClosed) && form.Room.ID == 0:
-		http.NotFound(w, r)
+		notFoundPage(w, r)
 	case errors.As(err, &userErr):
 		form.Error = userErr.Error()
 		a.showBookingForm(w, r, userErr.status(), form)
@@ -227,8 +245,10 @@ func (a *App) activeRoom(ctx context.Context, idText string) (roomSummary, error
 }
 
 const (
-	openHour  = 9
-	closeHour = 22
+	openHour       = 9
+	closeHour      = 22
+	maxBookingDays = 90 // booking paling jauh, dihitung dari hari ini
+	maxPending     = 5  // booking per pengguna yang boleh menunggu persetujuan
 )
 
 // wib adalah zona waktu studio. Indonesia tidak memakai jam musim panas,
@@ -246,6 +266,11 @@ func startTime(date time.Time, startHour int) time.Time {
 	return time.Date(date.Year(), date.Month(), date.Day(), startHour, 0, 0, 0, wib)
 }
 
+// lastBookableDay adalah tanggal paling jauh yang bisa dipesan.
+func lastBookableDay(now time.Time) time.Time {
+	return startTime(now.In(wib), 0).AddDate(0, 0, maxBookingDays)
+}
+
 // validateSlot mengembalikan pesan kesalahan, atau "" kalau jadwal boleh dipesan.
 // Cek bentrok dilakukan terpisah di database.
 func validateSlot(date time.Time, startHour, endHour int, now time.Time) string {
@@ -256,6 +281,8 @@ func validateSlot(date time.Time, startHour, endHour int, now time.Time) string 
 		return "Jam selesai harus setelah jam mulai"
 	case !startTime(date, startHour).After(now):
 		return "Waktu booking sudah lewat"
+	case startTime(date, 0).After(lastBookableDay(now)):
+		return msgTooFar
 	}
 	return ""
 }
@@ -267,13 +294,18 @@ func totalPrice(startHour, endHour, pricePerHour int) int {
 
 // holidays membaca hari libur nasional dari Nager.Date. Hasilnya disimpan per
 // tahun, jadi API hanya dipanggil sekali per tahun selama server hidup.
-// Kalau API gagal, booking tetap jalan, hanya label libur yang tidak tampil.
+// Kalau API gagal, booking tetap jalan, hanya label libur yang tidak tampil, dan
+// API dicoba lagi paling cepat satu menit kemudian supaya halaman tidak menunggu terus.
 type holidayCache struct {
 	url    string // berisi %d untuk tahun
 	client *http.Client
-	mu     sync.Mutex
-	byYear map[int]map[string]string // tahun -> tanggal -> nama libur
+
+	mu       sync.Mutex
+	byYear   map[int]map[string]string // tahun -> tanggal -> nama libur
+	failedAt time.Time
 }
+
+const holidayRetryAfter = time.Minute
 
 var holidays = newHolidayCache("https://date.nager.at/api/v3/PublicHolidays/%d/ID")
 
@@ -323,9 +355,14 @@ func (h *holidayCache) forYear(ctx context.Context, year int) map[string]string 
 	if days, ok := h.byYear[year]; ok {
 		return days
 	}
-	days, err := h.fetch(ctx, year)
+	if time.Since(h.failedAt) < holidayRetryAfter {
+		return nil
+	}
+	// Pengambilan tidak ikut batal kalau pengunjung pertama menutup halaman.
+	days, err := h.fetch(context.WithoutCancel(ctx), year)
 	if err != nil {
 		log.Printf("hari libur %d: %v", year, err)
+		h.failedAt = time.Now()
 		return nil
 	}
 	h.byYear[year] = days
@@ -368,13 +405,42 @@ type Booking struct {
 	StartHour  int
 	EndHour    int
 	TotalPrice int
-	Status     string
+	Status     string // pending, booked, rejected, cancelled
+
+	// Permintaan ke admin, lihat bookings_approval.go.
+	Request       string
+	NewDate       time.Time
+	NewStartHour  int
+	NewEndHour    int
+	NewTotalPrice int
 }
 
-// canChange: hanya booking aktif yang belum dimulai yang boleh diubah atau dibatalkan.
-func (b Booking) canChange(now time.Time) bool {
-	return b.Status == "booked" && startTime(b.Date, b.StartHour).After(now)
+// bookingColumns dan scan harus memakai urutan yang sama.
+const bookingColumns = `b.id, b.room_id, r.name, b.date, b.start_hour, b.end_hour, b.total_price, b.status,
+	b.request, b.new_date, COALESCE(b.new_start_hour, 0), COALESCE(b.new_end_hour, 0), COALESCE(b.new_total_price, 0)`
+
+// scan membaca bookingColumns. extra untuk kolom tambahan sesudahnya.
+func (b *Booking) scan(row interface{ Scan(...any) error }, extra ...any) error {
+	var newDate sql.NullTime
+	dest := []any{&b.ID, &b.RoomID, &b.RoomName, &b.Date, &b.StartHour, &b.EndHour, &b.TotalPrice, &b.Status,
+		&b.Request, &newDate, &b.NewStartHour, &b.NewEndHour, &b.NewTotalPrice}
+	err := row.Scan(append(dest, extra...)...)
+	b.NewDate = newDate.Time
+	return err
 }
+
+// changeError menjelaskan kenapa booking tidak bisa diubah atau dibatalkan, atau nil kalau bisa.
+func (b Booking) changeError(now time.Time) error {
+	switch {
+	case b.Status != "pending" && b.Status != "booked", !startTime(b.Date, b.StartHour).After(now):
+		return errCannotChange
+	case b.waiting():
+		return errRequestWaiting
+	}
+	return nil
+}
+
+func (b Booking) canChange(now time.Time) bool { return b.changeError(now) == nil }
 
 // bookingError adalah kesalahan yang pesannya aman ditampilkan ke pengguna.
 type bookingError string
@@ -389,19 +455,37 @@ func (e bookingError) status() int {
 	return http.StatusBadRequest
 }
 
-const msgInvalidDate = "Tanggal tidak valid"
+const (
+	msgInvalidDate = "Tanggal tidak valid"
+	msgTooFar      = "Booking paling jauh 90 hari dari sekarang"
+)
 
 var (
 	errBookingNotFound = errors.New("booking not found")
 	errRoomClosed      = bookingError("Ruangan tidak tersedia")
 	errSlotTaken       = bookingError("Jadwal itu sudah dipesan orang lain")
-	errCannotChange    = bookingError("Booking yang sudah dimulai atau dibatalkan tidak bisa diubah")
+	errCannotChange    = bookingError("Booking yang sudah dimulai, ditolak, atau dibatalkan tidak bisa diubah")
+	errRequestWaiting  = bookingError("Permintaan sebelumnya masih menunggu persetujuan admin")
+	errTooManyPending  = bookingError("Maksimal 5 booking yang menunggu persetujuan. Tunggu jawaban admin dulu")
+	errSameSlot        = bookingError("Jadwal baru sama dengan jadwal sekarang")
 )
 
-// createBooking menyimpan booking baru dan mengembalikan id-nya.
+// checkHoliday menolak tanggal libur nasional karena studio tutup. Kalau API hari libur
+// sedang mati, tanggal tetap diterima dan admin yang memutuskan saat persetujuan.
+func checkHoliday(ctx context.Context, date time.Time) error {
+	if name := holidays.name(ctx, date); name != "" {
+		return bookingError("Studio tutup pada hari libur nasional: " + name)
+	}
+	return nil
+}
+
+// createBooking menyimpan booking baru berstatus pending dan mengembalikan id-nya.
 func (a *App) createBooking(ctx context.Context, userID, roomID int, date time.Time, startHour, endHour int) (int64, error) {
 	if msg := validateSlot(date, startHour, endHour, time.Now()); msg != "" {
 		return 0, bookingError(msg)
+	}
+	if err := checkHoliday(ctx, date); err != nil {
+		return 0, err
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -409,17 +493,23 @@ func (a *App) createBooking(ctx context.Context, userID, roomID int, date time.T
 	}
 	defer tx.Rollback()
 
-	price, err := lockRoom(ctx, tx, roomID)
+	room, err := lockRoom(ctx, tx, roomID)
 	if err != nil {
+		return 0, err
+	}
+	if !room.Active {
+		return 0, errRoomClosed
+	}
+	if err := checkPendingLimit(ctx, tx, userID); err != nil {
 		return 0, err
 	}
 	if err := checkSlotFree(ctx, tx, roomID, date, startHour, endHour, 0); err != nil {
 		return 0, err
 	}
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO bookings (user_id, room_id, date, start_hour, end_hour, total_price)
-		VALUES (?, ?, ?, ?, ?, ?)`,
-		userID, roomID, date.Format(time.DateOnly), startHour, endHour, totalPrice(startHour, endHour, price))
+		INSERT INTO bookings (user_id, room_id, date, start_hour, end_hour, total_price, status)
+		VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+		userID, roomID, date.Format(time.DateOnly), startHour, endHour, totalPrice(startHour, endHour, room.PricePerHour))
 	if err != nil {
 		return 0, err
 	}
@@ -429,11 +519,65 @@ func (a *App) createBooking(ctx context.Context, userID, roomID int, date time.T
 	return res.LastInsertId()
 }
 
-// rescheduleBooking mengganti tanggal dan jam. Ruangan tidak bisa diganti.
+// rescheduleBooking mengganti tanggal dan jam. Booking yang masih pending langsung diubah.
+// Booking yang sudah disetujui hanya mencatat permintaan. Ruangan tidak bisa diganti.
 func (a *App) rescheduleBooking(ctx context.Context, id, userID int, date time.Time, startHour, endHour int) error {
 	now := time.Now()
 	if msg := validateSlot(date, startHour, endHour, now); msg != "" {
 		return bookingError(msg)
+	}
+	if err := checkHoliday(ctx, date); err != nil {
+		return err
+	}
+	return a.updateBooking(ctx, ownBooking(id, userID), func(tx *sql.Tx, b Booking, room roomSummary) error {
+		if err := b.changeError(now); err != nil {
+			return err
+		}
+		if !room.Active {
+			return errRoomClosed
+		}
+		if err := checkSlotFree(ctx, tx, b.RoomID, date, startHour, endHour, id); err != nil {
+			return err
+		}
+		day, price := date.Format(time.DateOnly), totalPrice(startHour, endHour, room.PricePerHour)
+		if b.Status == "pending" {
+			_, err := tx.ExecContext(ctx, `
+				UPDATE bookings SET date = ?, start_hour = ?, end_hour = ?, total_price = ? WHERE id = ?`,
+				day, startHour, endHour, price, id)
+			return err
+		}
+		if (slot{date, startHour, endHour}).same(slot{b.Date, b.StartHour, b.EndHour}) {
+			return errSameSlot
+		}
+		_, err := tx.ExecContext(ctx, `
+			UPDATE bookings SET request = 'reschedule', new_date = ?, new_start_hour = ?, new_end_hour = ?, new_total_price = ?
+			WHERE id = ?`, day, startHour, endHour, price, id)
+		return err
+	})
+}
+
+// cancelBooking membatalkan booking yang masih pending. Booking yang sudah disetujui
+// hanya mencatat permintaan. Baris tidak dihapus.
+func (a *App) cancelBooking(ctx context.Context, id, userID int) error {
+	return a.updateBooking(ctx, ownBooking(id, userID), func(tx *sql.Tx, b Booking, _ roomSummary) error {
+		if err := b.changeError(time.Now()); err != nil {
+			return err
+		}
+		query := `UPDATE bookings SET request = 'cancel' WHERE id = ?`
+		if b.Status == "pending" {
+			query = `UPDATE bookings SET status = 'cancelled' WHERE id = ?`
+		}
+		_, err := tx.ExecContext(ctx, query, id)
+		return err
+	})
+}
+
+// updateBooking menjalankan change di dalam transaksi dengan ruangan terkunci. Semua
+// perubahan booking lewat sini, jadi customer dan admin tidak bisa saling menimpa.
+func (a *App) updateBooking(ctx context.Context, find bookingFinder, change func(*sql.Tx, Booking, roomSummary) error) error {
+	b, err := find(ctx, a.db)
+	if err != nil {
+		return err
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -441,47 +585,20 @@ func (a *App) rescheduleBooking(ctx context.Context, id, userID int, date time.T
 	}
 	defer tx.Rollback()
 
-	b, err := ownedBooking(ctx, tx, id, userID)
+	// Ruangan harus dikunci sebelum query lain di transaksi ini. SELECT biasa membuat
+	// MySQL memakai data pada saat itu, jadi booking yang baru disimpan tidak terlihat.
+	room, err := lockRoom(ctx, tx, b.RoomID)
 	if err != nil {
 		return err
 	}
-	if !b.canChange(now) {
-		return errCannotChange
-	}
-	price, err := lockRoom(ctx, tx, b.RoomID)
-	if err != nil {
+	// Dibaca lagi karena bisa berubah selama menunggu kunci.
+	if b, err = find(ctx, tx); err != nil {
 		return err
 	}
-	if err := checkSlotFree(ctx, tx, b.RoomID, date, startHour, endHour, id); err != nil {
-		return err
-	}
-	if _, err := tx.ExecContext(ctx, `
-		UPDATE bookings SET date = ?, start_hour = ?, end_hour = ?, total_price = ?
-		WHERE id = ?`,
-		date.Format(time.DateOnly), startHour, endHour, totalPrice(startHour, endHour, price), id); err != nil {
+	if err := change(tx, b, room); err != nil {
 		return err
 	}
 	return tx.Commit()
-}
-
-// cancelBooking mengubah status menjadi cancelled. Baris tidak dihapus.
-func (a *App) cancelBooking(ctx context.Context, id, userID int) error {
-	b, err := ownedBooking(ctx, a.db, id, userID)
-	if err != nil {
-		return err
-	}
-	if !b.canChange(time.Now()) {
-		return errCannotChange
-	}
-	_, err = a.db.ExecContext(ctx,
-		`UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'booked'`, id)
-	return err
-}
-
-// bookingByOwner mengambil satu booking milik pengguna. Booking milik orang lain
-// dianggap tidak ada, supaya id booking orang lain tidak bisa ditebak.
-func (a *App) bookingByOwner(ctx context.Context, id, userID int) (Booking, error) {
-	return ownedBooking(ctx, a.db, id, userID)
 }
 
 // queryer dipenuhi oleh *sql.DB dan *sql.Tx.
@@ -489,42 +606,102 @@ type queryer interface {
 	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
 }
 
-func ownedBooking(ctx context.Context, q queryer, id, userID int) (Booking, error) {
-	var b Booking
-	err := q.QueryRowContext(ctx, `
-		SELECT b.id, b.room_id, r.name, b.date, b.start_hour, b.end_hour, b.total_price, b.status
-		FROM bookings b JOIN rooms r ON r.id = b.room_id
-		WHERE b.id = ? AND b.user_id = ?`, id, userID).
-		Scan(&b.ID, &b.RoomID, &b.RoomName, &b.Date, &b.StartHour, &b.EndHour, &b.TotalPrice, &b.Status)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Booking{}, errBookingNotFound
+type bookingFinder func(ctx context.Context, q queryer) (Booking, error)
+
+// ownBooking mencari booking milik pengguna. Booking milik orang lain dianggap tidak
+// ada, supaya id booking orang lain tidak bisa ditebak.
+func ownBooking(id, userID int) bookingFinder {
+	return findBooking(`b.id = ? AND b.user_id = ?`, id, userID)
+}
+
+// anyBooking tidak memeriksa pemilik. Hanya untuk admin.
+func anyBooking(id int) bookingFinder {
+	return findBooking(`b.id = ?`, id)
+}
+
+func findBooking(where string, args ...any) bookingFinder {
+	return func(ctx context.Context, q queryer) (Booking, error) {
+		var b Booking
+		err := b.scan(q.QueryRowContext(ctx,
+			`SELECT `+bookingColumns+` FROM bookings b JOIN rooms r ON r.id = b.room_id WHERE `+where, args...))
+		if errors.Is(err, sql.ErrNoRows) {
+			return Booking{}, errBookingNotFound
+		}
+		return b, err
 	}
-	return b, err
+}
+
+func (a *App) bookingByOwner(ctx context.Context, id, userID int) (Booking, error) {
+	return ownBooking(id, userID)(ctx, a.db)
 }
 
 // lockRoom mengunci baris ruangan sampai transaksi selesai. Dua booking untuk
 // ruangan yang sama jadi antre, sehingga cek bentrok tidak bisa lolos bersamaan.
-func lockRoom(ctx context.Context, tx *sql.Tx, roomID int) (pricePerHour int, err error) {
-	var active bool
-	err = tx.QueryRowContext(ctx,
-		`SELECT price_per_hour, is_active FROM rooms WHERE id = ? FOR UPDATE`, roomID).
-		Scan(&pricePerHour, &active)
-	if errors.Is(err, sql.ErrNoRows) || (err == nil && !active) {
-		return 0, errRoomClosed
+func lockRoom(ctx context.Context, tx *sql.Tx, roomID int) (roomSummary, error) {
+	room := roomSummary{ID: roomID}
+	err := tx.QueryRowContext(ctx,
+		`SELECT name, price_per_hour, is_active FROM rooms WHERE id = ? FOR UPDATE`, roomID).
+		Scan(&room.Name, &room.PricePerHour, &room.Active)
+	if errors.Is(err, sql.ErrNoRows) {
+		return roomSummary{}, errRoomClosed
 	}
-	return pricePerHour, err
+	return room, err
 }
 
-// checkSlotFree menolak jadwal yang beririsan dengan booking aktif lain.
+// heldSlots adalah semua jadwal yang menahan ruangan: booking yang disetujui, booking
+// pending, dan jadwal baru yang sedang diminta. Dua yang terakhir hanya dihitung selama
+// bookingnya belum mulai, karena sesudah itu tidak bisa disetujui lagi.
+// Argumennya dari heldSlotsArgs.
+const heldSlots = `(
+	SELECT id, room_id, date, start_hour, end_hour FROM bookings
+	WHERE status = 'booked' OR (status = 'pending' AND ` + notStarted + `)
+	UNION ALL
+	SELECT id, room_id, new_date, new_start_hour, new_end_hour FROM bookings
+	WHERE status = 'booked' AND request = 'reschedule' AND ` + notStarted + `
+) held`
+
+func heldSlotsArgs(now time.Time) []any {
+	return append(notStartedArgs(now), notStartedArgs(now)...)
+}
+
+// notStarted cocok untuk booking yang belum mulai. Argumennya dari notStartedArgs.
+const notStarted = `(date > ? OR (date = ? AND start_hour > ?))`
+
+func notStartedArgs(now time.Time) []any {
+	now = now.In(wib)
+	today := now.Format(time.DateOnly)
+	return []any{today, today, now.Hour()}
+}
+
+// checkPendingLimit membatasi booking pending per pengguna, karena booking pending menahan
+// jam. Baris pengguna dikunci supaya booking di beberapa ruangan sekaligus tetap terhitung.
+func checkPendingLimit(ctx context.Context, tx *sql.Tx, userID int) error {
+	var id, pending int
+	if err := tx.QueryRowContext(ctx, `SELECT id FROM users WHERE id = ? FOR UPDATE`, userID).Scan(&id); err != nil {
+		return err
+	}
+	args := append([]any{userID}, notStartedArgs(time.Now())...)
+	err := tx.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM bookings WHERE user_id = ? AND status = 'pending' AND `+notStarted, args...).Scan(&pending)
+	if err != nil {
+		return err
+	}
+	if pending >= maxPending {
+		return errTooManyPending
+	}
+	return nil
+}
+
+// checkSlotFree menolak jadwal yang beririsan dengan jadwal lain yang menahan ruangan.
 // exceptID dipakai saat ubah jadwal supaya booking itu sendiri tidak dihitung.
 func checkSlotFree(ctx context.Context, tx *sql.Tx, roomID int, date time.Time, startHour, endHour, exceptID int) error {
 	var taken bool
+	args := append(heldSlotsArgs(time.Now()), roomID, date.Format(time.DateOnly), exceptID, endHour, startHour)
 	err := tx.QueryRowContext(ctx, `
 		SELECT EXISTS (
-			SELECT 1 FROM bookings
-			WHERE room_id = ? AND date = ? AND status = 'booked' AND id <> ?
-			  AND start_hour < ? AND end_hour > ?
-		)`, roomID, date.Format(time.DateOnly), exceptID, endHour, startHour).Scan(&taken)
+			SELECT 1 FROM `+heldSlots+`
+			WHERE room_id = ? AND date = ? AND id <> ? AND start_hour < ? AND end_hour > ?
+		)`, args...).Scan(&taken)
 	if err != nil {
 		return err
 	}

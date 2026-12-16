@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -74,14 +75,21 @@ func (a *App) routes() http.Handler {
 	a.registerBookingRoutes(mux)
 	a.registerDashboardRoutes(mux)
 	registerPlaceholderRoutes(mux)
+	mux.HandleFunc("GET /", notFoundPage)
 
 	csrf := http.NewCrossOriginProtection()
 	return securityHeaders(limitBody(csrf.Handler(a.loadUser(mux))))
 }
 
 // staticFiles menyajikan file di folder static tanpa menampilkan daftar isi folder.
+// Server file hanya diberi folder static, jadi "/static/%2e%2e/templates/" tidak bisa
+// keluar dari folder itu.
 func staticFiles() http.Handler {
-	fileServer := http.FileServerFS(files)
+	static, err := fs.Sub(files, "static")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fileServer := http.StripPrefix("/static/", http.FileServerFS(static))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/") {
 			http.NotFound(w, r)

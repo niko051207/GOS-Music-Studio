@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -54,6 +55,7 @@ type homeData struct {
 	FreeDate string // tanggal untuk Free, 2006-01-02
 	FreeText string // "hari ini" atau "besok"
 	Free     map[int][]int
+	Holiday  string // nama hari libur pada FreeDate, studio tutup
 }
 
 type roomDetailData struct {
@@ -62,8 +64,10 @@ type roomDetailData struct {
 }
 
 type adminListData struct {
-	Rooms  []roomJSON
-	Notice string
+	Requests []bookingRequest // menunggu persetujuan, dari bookings_approval.go
+	Rooms    []roomJSON
+	Notice   string
+	Error    string
 }
 
 // roomFormData dipakai halaman tambah dan ubah ruangan.
@@ -127,19 +131,20 @@ func (a *App) homePage(w http.ResponseWriter, r *http.Request) {
 	render(w, r, "home", homeData{
 		Rooms: rooms, MapURL: m.embedURL(r.Context()), Address: m.address,
 		FreeDate: date.Format(time.DateOnly), FreeText: freeText, Free: free,
+		Holiday: holidays.name(r.Context(), date),
 	})
 }
 
 func (a *App) roomDetail(w http.ResponseWriter, r *http.Request) {
 	id, ok := roomIDFromPath(r)
 	if !ok {
-		roomNotFound(w)
+		roomNotFound(w, r)
 		return
 	}
 	room, err := a.loadRoom(r, id)
 	// Ruangan nonaktif dianggap tidak ada bagi customer.
 	if errors.Is(err, sql.ErrNoRows) || (err == nil && !room.IsActive && !isAdminUser(r)) {
-		roomNotFound(w)
+		roomNotFound(w, r)
 		return
 	}
 	if err != nil {
@@ -162,7 +167,16 @@ func (a *App) adminRoomList(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
-	render(w, r, "rooms_admin", adminListData{Rooms: rooms, Notice: roomNotices[r.URL.Query().Get("msg")]})
+	requests, err := a.bookingRequests(r.Context(), time.Now())
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	msg := r.URL.Query().Get("msg")
+	render(w, r, "rooms_admin", adminListData{
+		Requests: requests, Rooms: rooms,
+		Notice: cmp.Or(roomNotices[msg], requestNotices[msg]), Error: requestErrors[msg],
+	})
 }
 
 func (a *App) adminRoomNew(w http.ResponseWriter, r *http.Request) {
@@ -226,7 +240,7 @@ func (a *App) adminRoomUpdate(w http.ResponseWriter, r *http.Request) {
 func (a *App) adminRoomDelete(w http.ResponseWriter, r *http.Request) {
 	id, ok := roomIDFromPath(r)
 	if !ok {
-		roomNotFound(w)
+		roomNotFound(w, r)
 		return
 	}
 	notice := "deleted"
@@ -250,7 +264,7 @@ func (a *App) adminRoomDelete(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if n == 0 {
-			roomNotFound(w)
+			roomNotFound(w, r)
 			return
 		}
 	}
@@ -289,7 +303,7 @@ func (a *App) adminEquipmentUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	eid, ok := pathInt(r, "eid")
 	if !ok || !hasEquipment(room, eid) {
-		equipmentNotFound(w)
+		equipmentNotFound(w, r)
 		return
 	}
 	name, qty, err := parseEquipment(r.FormValue("name"), r.FormValue("quantity"))
@@ -315,7 +329,7 @@ func (a *App) adminEquipmentDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	eid, ok := pathInt(r, "eid")
 	if !ok || !hasEquipment(room, eid) {
-		equipmentNotFound(w)
+		equipmentNotFound(w, r)
 		return
 	}
 	_, err := a.db.ExecContext(r.Context(),
@@ -357,12 +371,12 @@ func (a *App) roomList(ctx context.Context, onlyActive bool) ([]roomJSON, error)
 func (a *App) adminRoom(w http.ResponseWriter, r *http.Request) (*roomJSON, bool) {
 	id, ok := roomIDFromPath(r)
 	if !ok {
-		roomNotFound(w)
+		roomNotFound(w, r)
 		return nil, false
 	}
 	room, err := a.loadRoom(r, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		roomNotFound(w)
+		roomNotFound(w, r)
 		return nil, false
 	}
 	if err != nil {
@@ -372,12 +386,12 @@ func (a *App) adminRoom(w http.ResponseWriter, r *http.Request) (*roomJSON, bool
 	return room, true
 }
 
-func roomNotFound(w http.ResponseWriter) {
-	http.Error(w, "Ruangan tidak ditemukan.", http.StatusNotFound)
+func roomNotFound(w http.ResponseWriter, r *http.Request) {
+	errorPage(w, r, http.StatusNotFound, "Ruangan tidak ditemukan.")
 }
 
-func equipmentNotFound(w http.ResponseWriter) {
-	http.Error(w, "Alat tidak ditemukan.", http.StatusNotFound)
+func equipmentNotFound(w http.ResponseWriter, r *http.Request) {
+	errorPage(w, r, http.StatusNotFound, "Alat tidak ditemukan.")
 }
 
 func pathInt(r *http.Request, name string) (int, bool) {

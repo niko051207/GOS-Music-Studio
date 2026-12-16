@@ -34,10 +34,22 @@ type bookingJSON struct {
 	EndHour    int    `json:"end_hour"`
 	TotalPrice int    `json:"total_price"`
 	Status     string `json:"status"`
+
+	Request *requestJSON `json:"request"` // null kalau tidak ada permintaan
+}
+
+// requestJSON adalah permintaan ubah jadwal atau batal untuk booking yang sudah disetujui.
+// Jadwal dan harga hanya terisi untuk type "reschedule".
+type requestJSON struct {
+	Type       string `json:"type"`
+	Date       string `json:"date,omitempty"`
+	StartHour  int    `json:"start_hour,omitempty"`
+	EndHour    int    `json:"end_hour,omitempty"`
+	TotalPrice int    `json:"total_price,omitempty"`
 }
 
 func toBookingJSON(b Booking) bookingJSON {
-	return bookingJSON{
+	out := bookingJSON{
 		ID:         b.ID,
 		RoomID:     b.RoomID,
 		RoomName:   b.RoomName,
@@ -47,6 +59,15 @@ func toBookingJSON(b Booking) bookingJSON {
 		TotalPrice: b.TotalPrice,
 		Status:     b.Status,
 	}
+	if b.Request != reqNone {
+		out.Request = &requestJSON{Type: b.Request}
+	}
+	if b.Request == reqReschedule {
+		out.Request.Date = b.NewDate.Format(time.DateOnly)
+		out.Request.StartHour, out.Request.EndHour = b.NewStartHour, b.NewEndHour
+		out.Request.TotalPrice = b.NewTotalPrice
+	}
+	return out
 }
 
 func (a *App) apiListBookings(w http.ResponseWriter, r *http.Request) {
@@ -146,7 +167,7 @@ func apiBookingFailed(w http.ResponseWriter, r *http.Request, err error) {
 // bookingsByUser mengambil semua booking milik satu user, yang terbaru di atas.
 func (a *App) bookingsByUser(ctx context.Context, userID int) ([]Booking, error) {
 	rows, err := a.db.QueryContext(ctx, `
-		SELECT b.id, b.room_id, r.name, b.date, b.start_hour, b.end_hour, b.total_price, b.status
+		SELECT `+bookingColumns+`
 		FROM bookings b JOIN rooms r ON r.id = b.room_id
 		WHERE b.user_id = ?
 		ORDER BY b.date DESC, b.start_hour DESC`, userID)
@@ -158,7 +179,7 @@ func (a *App) bookingsByUser(ctx context.Context, userID int) ([]Booking, error)
 	var list []Booking
 	for rows.Next() {
 		var b Booking
-		if err := rows.Scan(&b.ID, &b.RoomID, &b.RoomName, &b.Date, &b.StartHour, &b.EndHour, &b.TotalPrice, &b.Status); err != nil {
+		if err := b.scan(rows); err != nil {
 			return nil, err
 		}
 		list = append(list, b)

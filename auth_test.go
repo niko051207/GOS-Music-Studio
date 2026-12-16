@@ -70,6 +70,9 @@ func TestSessionToken(t *testing.T) {
 }
 
 func TestRequireLoginAndAdmin(t *testing.T) {
+	if err := loadTemplates(); err != nil {
+		t.Fatal(err)
+	}
 	customer := &User{ID: 1, Role: "customer"}
 	admin := &User{ID: 2, Role: "admin"}
 

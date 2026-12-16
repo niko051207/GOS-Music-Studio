@@ -27,11 +27,68 @@ func TestRenderHome(t *testing.T) {
 }
 
 func TestStaticFiles(t *testing.T) {
-	for path, want := range map[string]int{"/static/style.css": 200, "/static/fonts/bevan.woff2": 200, "/static/": 404, "/static/tidak-ada.css": 404} {
+	for path, want := range map[string]int{"/static/style.css": 200, "/static/fonts/bevan.woff2": 200, "/static/": 404, "/static/tidak-ada.css": 404,
+		"/static/%2e%2e/templates/layout.html": 404, "/static/..%2ftemplates%2flayout.html": 404} {
 		w := httptest.NewRecorder()
 		staticFiles().ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != want {
 			t.Errorf("%s: status %d, want %d", path, w.Code, want)
+		}
+	}
+}
+
+// Menu berbeda untuk tiap role: admin mengelola ruangan, customer melihat booking sendiri.
+func TestMenuByRole(t *testing.T) {
+	if err := loadTemplates(); err != nil {
+		t.Fatal(err)
+	}
+	const dashboard, myBookings = `href="/admin/rooms">Dashboard</a>`, `href="/dashboard">Booking saya</a>`
+	for _, tt := range []struct{ role, want, not string }{
+		{"admin", dashboard, myBookings},
+		{"customer", myBookings, dashboard},
+	} {
+		w := httptest.NewRecorder()
+		render(w, withUser(httptest.NewRequest("GET", "/", nil), &User{ID: 1, Role: tt.role}), "home", nil)
+		body := w.Body.String()
+		if !strings.Contains(body, tt.want) || strings.Contains(body, tt.not) || strings.Contains(body, "Galeri") {
+			t.Errorf("menu %s salah", tt.role)
+		}
+	}
+}
+
+func TestBookingButtonsHiddenForAdmin(t *testing.T) {
+	if err := loadTemplates(); err != nil {
+		t.Fatal(err)
+	}
+	room := roomJSON{ID: 1, Name: "Ruang A", IsActive: true}
+	pagesData := map[string]any{
+		"home":         homeData{Rooms: []roomJSON{room}, Free: map[int][]int{1: {9, 10}}},
+		"rooms_detail": roomDetailData{Room: &room},
+	}
+	for page, data := range pagesData {
+		for _, tt := range []struct {
+			user *User
+			want bool
+		}{{nil, true}, {&User{Role: "customer"}, true}, {&User{Role: "admin"}, false}} {
+			w := httptest.NewRecorder()
+			render(w, withUser(httptest.NewRequest("GET", "/", nil), tt.user), page, data)
+			if got := strings.Contains(w.Body.String(), "/bookings/new"); w.Code != 200 || got != tt.want {
+				t.Errorf("%s untuk %+v: status %d, tombol booking %v, want %v", page, tt.user, w.Code, got, tt.want)
+			}
+		}
+	}
+}
+
+func TestNotFoundPage(t *testing.T) {
+	if err := loadTemplates(); err != nil {
+		t.Fatal(err)
+	}
+	h := (&App{}).routes()
+	for path, want := range map[string]string{"/tidak-ada": "Halaman tidak ditemukan", "/api/tidak-ada": `{"error":`} {
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
+		if w.Code != 404 || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: status %d, body tidak memuat %q", path, w.Code, want)
 		}
 	}
 }

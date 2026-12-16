@@ -48,10 +48,12 @@
       <a class="brand" href="/">GOS Music Studio</a>
       <div class="menu">
         <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Ruangan</a>
-        <a href="/segera/galeri"{{if eq .Path "/segera/galeri"}} aria-current="page"{{end}}>Galeri</a>
         {{if .User}}
-          <a href="/dashboard"{{if eq .Path "/dashboard"}} aria-current="page"{{end}}>Dashboard</a>
-          {{if eq .User.Role "admin"}}<a href="/admin/rooms"{{if eq .Path "/admin/rooms"}} aria-current="page"{{end}}>Kelola</a>{{end}}
+          {{if eq .User.Role "admin"}}
+          <a href="/admin/rooms"{{if eq .Path "/admin/rooms"}} aria-current="page"{{end}}>Dashboard</a>
+          {{else}}
+          <a href="/dashboard"{{if eq .Path "/dashboard"}} aria-current="page"{{end}}>Booking saya</a>
+          {{end}}
           <form method="post" action="/logout">
             <button type="submit" class="link">Keluar</button>
           </form>
@@ -71,17 +73,9 @@
 
   <footer class="footer">
     <div class="container">
-      <div>
-        <p class="brand">GOS Music Studio</p>
-        <p>Buka setiap hari, 09.00 sampai 22.00 WIB.</p>
-        <p class="credit">Proyek kuliah, terinspirasi IGOS Music Studio di Surabaya. Bukan situs resminya. Foto ilustrasi dari Unsplash.</p>
-      </div>
-      <nav aria-label="Menu bawah">
-        <a href="/">Ruangan</a>
-        <a href="/segera/galeri">Galeri</a>
-        <a href="/segera/kontak">Kontak</a>
-        <a href="/segera/bantuan">Bantuan</a>
-      </nav>
+      <p class="brand">GOS Music Studio</p>
+      <p>Buka 09.00 sampai 22.00 WIB, tutup di hari libur nasional</p>
+      <p>gosstudio@gmail.com</p>
     </div>
   </footer>
 </body>

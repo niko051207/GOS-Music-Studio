@@ -40,7 +40,7 @@ func (a *App) registerAuthRoutes(mux *http.ServeMux) {
 	loginLimit := newLimiter(5, time.Minute)
 
 	mux.HandleFunc("GET /register", showForm("register"))
-	mux.HandleFunc("POST /register", a.register)
+	mux.HandleFunc("POST /register", rateLimit(10, time.Minute, a.register))
 	mux.HandleFunc("GET /login", showForm("login"))
 	mux.HandleFunc("POST /login", loginLimit.wrap(a.login))
 	mux.HandleFunc("POST /logout", a.logout)
@@ -271,6 +271,8 @@ func validateRegister(name, email, password string) string {
 	switch {
 	case name == "" || utf8.RuneCountInString(name) > 100:
 		return "Nama wajib diisi, maksimal 100 karakter."
+	case !utf8.ValidString(name):
+		return "Nama berisi karakter yang tidak valid."
 	case !validEmail(email):
 		return "Format email tidak valid."
 	case len(password) < minPasswordLen:
