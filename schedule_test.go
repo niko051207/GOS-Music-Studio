@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"maps"
-	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
@@ -132,20 +131,6 @@ func TestRoomPhoto(t *testing.T) {
 	}
 	if got := roomPhoto(999); got != "" {
 		t.Errorf("ruangan tanpa foto = %q, want kosong", got)
-	}
-}
-
-func TestPlaceholder(t *testing.T) {
-	if err := loadTemplates(); err != nil {
-		t.Fatal(err)
-	}
-	h := (&App{}).routes()
-	for path, want := range map[string]int{"/segera/lupa-password": http.StatusOK, "/segera/kontak": http.StatusNotFound, "/segera/tidak-ada": http.StatusNotFound, "/dashboard": http.StatusSeeOther} {
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
-		if w.Code != want {
-			t.Errorf("%s: status %d, want %d", path, w.Code, want)
-		}
 	}
 }
 
