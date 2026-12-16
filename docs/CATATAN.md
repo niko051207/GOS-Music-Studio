@@ -36,7 +36,7 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 16 Des | #7, #8 | `dashboard` | #22 | Dashboard (mendatang, riwayat, cuaca Open-Meteo), ulasan, API dashboard dan ulasan, test |
 | 16 Des | #21 | `desain/tampilan-lengkap` | #23 | Tampilan baru semua halaman, pilihan tanggal dan jam, denah alat, foto ruangan |
 | 16 Des | #24 | `fitur/persetujuan-booking` | #25 | Persetujuan booking oleh admin, batas 90 hari, tutup di hari libur, jam on/off, dan perbaikan keamanan |
-| 16 Des | — | `desain/bootstrap` | — | Bootstrap 5.3.9 untuk semua halaman, `style.css` dipangkas, denah alat dan halaman "Lupa password" dihapus |
+| 16 Des | #26 | `desain/bootstrap` | #27 | Bootstrap 5.3.9 untuk semua halaman, `style.css` dipangkas, warna status booking, denah alat dan halaman "Lupa password" dihapus |
 
 ## 3. Keamanan
 
