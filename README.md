@@ -50,7 +50,8 @@ Butuh Go 1.25 atau lebih baru, dan MySQL 8 (misalnya dari Laragon) yang sudah be
 | `rooms.go` | ruangan | Anggota 1 |
 | `bookings.go` | booking | Anggota 2 |
 | `bookings_api.go` | API booking | Anggota 2 |
-| `dashboard.go` | dashboard dan ulasan | Anggota 3 |
+| `dashboard.go` | dashboard, ulasan, dan cuaca | Anggota 3 |
+| `dashboard_api.go` | API dashboard dan ulasan | Anggota 3 |
 | `templates/` | `layout.html` dan satu file per halaman | sesuai fitur |
 | `static/style.css` | tampilan | bersama |
 | `schema.sql`, `seed.sql` | tabel dan data contoh | bersama |
@@ -65,10 +66,10 @@ go test ./...
 go vet ./...
 ```
 
-Test API booking butuh MySQL dan dilewati kalau `TEST_DB_DSN` kosong. Data test dihapus setelah selesai.
+Test API booking dan ulasan butuh MySQL dan dilewati kalau `TEST_DB_DSN` kosong. Data test dihapus setelah selesai.
 Di PowerShell:
 
 ```
 $env:TEST_DB_DSN = "root:@tcp(127.0.0.1:3306)/gos_studio?parseTime=true&loc=Asia%2FJakarta"
-go test -count=1 -v -run BookingAPI .
+go test -count=1 -v -run "BookingAPI|Review" .
 ```

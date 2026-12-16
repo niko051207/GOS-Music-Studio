@@ -33,6 +33,7 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 14 Des | #5 | `fitur/booking-web` | #18 | Booking bagian 2: halaman buat, ubah jadwal, batal, daftar hari libur 2 bulan ke depan |
 | 15 Des | #3 | `ruangan` | #19 | Daftar dan detail ruangan, peta, kelola ruangan dan alat oleh admin |
 | 15 Des | #6 | `fitur/booking-api` | #20 | API booking: daftar, buat, ubah jadwal, batal, dan test dengan MySQL |
+| 16 Des | #7, #8 | `dashboard` | #22 | Dashboard (mendatang, riwayat, cuaca Open-Meteo), ulasan, API dashboard dan ulasan, test |
 
 ## 3. Keamanan
 
@@ -74,9 +75,13 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | Buat booking dibatasi 10 per menit per IP; web dan API memakai limiter yang sama | Mengisi jadwal ruangan dengan booking palsu secara massal | `bookings.go`, `bookingLimit` | #18, #20 |
 | Semua route booking memakai `requireLogin`; id yang bukan milik sendiri atau bukan angka dijawab 404 | Membuka booking orang lain lewat URL | `bookings.go`, `ownedBookingForm`, `bookingFailed` | #18 |
 | API booking menolak field `total_price`, `status`, dan `user_id` | User menentukan harga sendiri atau membuat booking atas nama orang lain | `bookings_api.go`, `slotInput`; `render.go`, `readJSON` | #20 |
-
-Rencana yang belum dikerjakan (lihat `docs/DESAIN.md` bagian 7 sampai 9):
-dashboard dan ulasan (#7, #8).
+| Query ulasan selalu memakai `user_id` pemilik booking; milik orang lain dijawab 404 | User membaca, mengubah, atau menghapus ulasan orang lain dengan mengganti id (IDOR) | `dashboard.go`, `reviewByOwner`, `updateReview`, `deleteReview` | #22 |
+| Pemilik, status, dan jam selesai booking dicek di server sebelum ulasan disimpan | Ulasan palsu untuk booking orang lain, yang dibatalkan, atau yang belum selesai | `dashboard.go`, `createReview`, `finished` | #22 |
+| `UNIQUE (booking_id)` menjaga satu booking satu ulasan | Spam ulasan lewat banyak request bersamaan | `schema.sql`; `dashboard.go`, `createReview` | #22 |
+| Rating 1 sampai 5 dan komentar maksimal 500 karakter dicek di server | Batas di form dilewati dengan mengirim request langsung | `dashboard.go`, `validateReview` | #22 |
+| Komentar tampil lewat `html/template` biasa, tanpa `template.HTML` | Stored XSS: komentar berisi `<script>` dijalankan di browser pengunjung lain | `templates/dashboard.html`, `templates/rooms_detail.html` | #22 |
+| API ulasan menolak field yang tidak dikenal, misalnya `user_id` | User menulis ulasan atas nama orang lain | `dashboard_api.go`, `reviewInput`; `render.go`, `readJSON` | #22 |
+| API cuaca: timeout 5 detik, balasan maksimal 1 MB, disimpan 1 jam, jeda 1 menit setelah gagal | API luar lambat atau rusak membuat dashboard ikut macet; kuota Open-Meteo habis | `dashboard.go`, `forecastCache` | #22 |
 
 ### Alur login
 
@@ -142,6 +147,26 @@ Kalau ditulis dua kali, salah satunya bisa lupa diperbarui dan menjadi celah.
 
 **Kalau API hari libur mati?**
 Booking tetap jalan, hanya label libur yang tidak tampil. Kegagalan dicatat di log.
+
+**Kalau Open-Meteo mati?**
+Dashboard tetap tampil tanpa baris cuaca. Setelah gagal, server menunggu satu menit sebelum mencoba
+lagi, jadi pengunjung berikutnya tidak ikut menunggu timeout. Test-nya `TestReviewWeb` dan `TestForecastFailure`.
+
+**Kenapa cuaca disimpan satu jam, padahal hari libur disimpan selama server hidup?**
+Hari libur tidak berubah, sedangkan perkiraan cuaca diperbarui terus. Satu jam cukup baru dan
+tetap hemat panggilan.
+
+**Bagaimana tahu booking sudah selesai, padahal statusnya hanya `booked` dan `cancelled`?**
+Dihitung dari tanggal dan jam selesai dibanding waktu sekarang (WIB), di fungsi `finished`.
+Tidak perlu status baru atau proses yang mengubah status secara berkala.
+
+**Kenapa tabel `reviews` tidak punya `user_id` dan `room_id`?**
+Keduanya sudah ada di `bookings`. Pemilik dan ruangan diambil lewat `JOIN`, jadi tidak mungkin ada
+ulasan yang pemiliknya berbeda dari pemilik booking.
+
+**Bagaimana kalau komentar berisi `<script>`?**
+Teks disimpan apa adanya, lalu `html/template` mengubahnya menjadi `&lt;script&gt;` saat ditampilkan.
+CSP menjadi lapisan kedua. Diuji di dashboard dan di detail ruangan.
 
 **Kenapa seed memakai `CURDATE()`?**
 Supaya data contoh selalu punya satu booking yang sudah lewat dan satu yang mendatang,
