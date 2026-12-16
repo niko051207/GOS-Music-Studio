@@ -34,6 +34,7 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 15 Des | #3 | `ruangan` | #19 | Daftar dan detail ruangan, peta, kelola ruangan dan alat oleh admin |
 | 15 Des | #6 | `fitur/booking-api` | #20 | API booking: daftar, buat, ubah jadwal, batal, dan test dengan MySQL |
 | 16 Des | #7, #8 | `dashboard` | #22 | Dashboard (mendatang, riwayat, cuaca Open-Meteo), ulasan, API dashboard dan ulasan, test |
+| 16 Des | #21 | `desain/tampilan-lengkap` | #23 | Tampilan baru semua halaman, pilihan tanggal dan jam, denah alat, foto ruangan. Tidak ada tabel atau API baru |
 
 ## 3. Keamanan
 

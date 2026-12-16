@@ -1,30 +1,43 @@
+{{define "title"}}{{.Data.Room.Name}} | GOS Music Studio{{end}}
+
 {{define "content"}}
 {{with .Data}}
-<p><a href="/">&larr; Semua ruangan</a></p>
-{{with .Room}}
-<h1>{{.Name}} {{if not .IsActive}}<span class="badge">Nonaktif</span>{{end}}</h1>
-<p>{{.Description}}</p>
-<p class="price">{{rupiah .PricePerHour}} <span class="muted">per jam</span></p>
-{{if .IsActive}}<p><a class="button" href="/bookings/new?room={{.ID}}">Booking ruangan ini</a></p>{{end}}
+<p class="back"><a href="/">&larr; Semua ruangan</a></p>
+<div class="detail">
+  {{with .Room}}
+  <div class="detail-photo">{{with roomPhoto .ID}}<img src="{{.}}" alt="" width="1200" height="800">{{else}}{{template "denah" .Equipment}}{{end}}</div>
+  <div class="detail-info">
+    <h1>{{.Name}} {{if not .IsActive}}<span class="badge">Nonaktif</span>{{end}}</h1>
+    <p>{{.Description}}</p>
+    <p class="price">{{rupiah .PricePerHour}} <span class="muted">per jam</span></p>
+    {{if .IsActive}}<p><a class="button wide" href="/bookings/new?room={{.ID}}">Pilih jadwal</a></p>{{end}}
+    <p class="muted">Buka setiap hari, 09.00 sampai 22.00 WIB.</p>
+  </div>
 
-<h2>Alat</h2>
-{{if .Equipment}}
-<ul>
-  {{range .Equipment}}<li>{{.Name}} &times; {{.Quantity}}</li>{{end}}
-</ul>
-{{else}}
-<p class="muted">Belum ada daftar alat.</p>
-{{end}}
-{{end}}
+  <section>
+    <h2>Alat</h2>
+    {{if .Equipment}}
+    <ul class="equipment">
+      {{range .Equipment}}<li><span>{{.Name}}</span> <span class="muted">{{.Quantity}} buah</span></li>{{end}}
+    </ul>
+    {{if roomPhoto .ID}}<div class="detail-plot">{{template "denah" .Equipment}}</div>{{end}}
+    {{else}}
+    <p class="muted">Belum ada daftar alat.</p>
+    {{end}}
+  </section>
+  {{end}}
 
-<h2>Ulasan</h2>
-{{range .Reviews}}
-<div class="card">
-  <strong>{{.UserName}}</strong> <span class="muted">{{.Rating}}/5</span>
-  <p>{{.Comment}}</p>
+  <section>
+    <h2>Ulasan</h2>
+    {{range .Reviews}}
+    <div class="card">
+      <strong>{{.UserName}}</strong> <span class="muted">{{.Rating}}/5</span>
+      <p>{{.Comment}}</p>
+    </div>
+    {{else}}
+    <p class="muted">Belum ada ulasan.</p>
+    {{end}}
+  </section>
 </div>
-{{else}}
-<p class="muted">Belum ada ulasan.</p>
-{{end}}
 {{end}}
 {{end}}

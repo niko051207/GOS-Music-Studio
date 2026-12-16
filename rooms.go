@@ -48,9 +48,12 @@ func (a *App) registerRoomRoutes(mux *http.ServeMux) {
 // ---- Data untuk template ----
 
 type homeData struct {
-	Rooms   []roomJSON
-	MapURL  string // kosong kalau peta tidak tersedia
-	Address string
+	Rooms    []roomJSON
+	MapURL   string // kosong kalau peta tidak tersedia
+	Address  string
+	FreeDate string // tanggal untuk Free, 2006-01-02
+	FreeText string // "hari ini" atau "besok"
+	Free     map[int][]int
 }
 
 type roomDetailData struct {
@@ -93,8 +96,38 @@ func (a *App) homePage(w http.ResponseWriter, r *http.Request) {
 		serverError(w, r, err)
 		return
 	}
+	now := time.Now()
+	date := firstBookableDay(now)
+	taken, err := a.takenHours(r.Context(), date, 0)
+	if err != nil {
+		serverError(w, r, err)
+		return
+	}
+	free := map[int][]int{}
+	for i, room := range rooms {
+		// roomList tidak memuat alat, sedangkan denah di beranda membutuhkannya.
+		full, err := a.loadRoom(r, room.ID)
+		if err != nil {
+			serverError(w, r, err)
+			return
+		}
+		rooms[i].Equipment = full.Equipment
+		unavailable := addPastHours(taken[room.ID], date, now)
+		for h := openHour; h < closeHour; h++ {
+			if !unavailable[h] {
+				free[room.ID] = append(free[room.ID], h)
+			}
+		}
+	}
+	freeText := "besok"
+	if date.Format(time.DateOnly) == now.In(wib).Format(time.DateOnly) {
+		freeText = "hari ini"
+	}
 	m := studioMap()
-	render(w, r, "home", homeData{Rooms: rooms, MapURL: m.embedURL(r.Context()), Address: m.address})
+	render(w, r, "home", homeData{
+		Rooms: rooms, MapURL: m.embedURL(r.Context()), Address: m.address,
+		FreeDate: date.Format(time.DateOnly), FreeText: freeText, Free: free,
+	})
 }
 
 func (a *App) roomDetail(w http.ResponseWriter, r *http.Request) {

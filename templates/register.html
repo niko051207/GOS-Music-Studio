@@ -1,5 +1,8 @@
+{{define "title"}}Daftar | GOS Music Studio{{end}}
+
 {{define "content"}}
-<div class="narrow">
+<div class="auth">
+<div>
   <h1>Daftar</h1>
   {{with .Data.Error}}<p class="error">{{.}}</p>{{end}}
   <form method="post" action="/register" class="card">
@@ -15,5 +18,7 @@
     <button type="submit">Daftar</button>
   </form>
   <p>Sudah punya akun? <a href="/login">Masuk</a></p>
+</div>
+<img src="/static/img/ruang-1.jpg" alt="" width="1200" height="800">
 </div>
 {{end}}

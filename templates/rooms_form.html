@@ -1,6 +1,9 @@
+{{define "title"}}{{if .Data.Room}}Ubah{{else}}Tambah{{end}} ruangan | GOS Music Studio{{end}}
+
 {{define "content"}}
 {{with .Data}}
-<p><a href="/admin/rooms">&larr; Semua ruangan</a></p>
+<div class="medium">
+<p class="back"><a href="/admin/rooms">&larr; Semua ruangan</a></p>
 <h1>{{if .Room}}Ubah ruangan{{else}}Tambah ruangan{{end}}</h1>
 {{if .Saved}}<p class="success">Perubahan disimpan.</p>{{end}}
 {{with .Error}}<p class="error">{{.}}</p>{{end}}
@@ -35,7 +38,7 @@
     <label>Jumlah
       <input type="number" name="quantity" value="{{.Quantity}}" required min="1" max="1000">
     </label>
-    <button type="submit">Simpan</button>
+    <button type="submit" class="plain">Simpan</button>
   </form>
   <form method="post" action="/admin/rooms/{{$.Data.Room.ID}}/equipment/{{.ID}}/delete">
     <button type="submit" class="danger">Hapus</button>
@@ -56,5 +59,6 @@
   <button type="submit">Tambah alat</button>
 </form>
 {{end}}
+</div>
 {{end}}
 {{end}}

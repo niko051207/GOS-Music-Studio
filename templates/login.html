@@ -1,5 +1,8 @@
+{{define "title"}}Masuk | GOS Music Studio{{end}}
+
 {{define "content"}}
-<div class="narrow">
+<div class="auth">
+<div>
   <h1>Masuk</h1>
   {{with .Data.Error}}<p class="error">{{.}}</p>{{end}}
   <form method="post" action="/login" class="card">
@@ -11,6 +14,9 @@
     </label>
     <button type="submit">Masuk</button>
   </form>
+  <p><a href="/segera/lupa-password">Lupa password?</a></p>
   <p>Belum punya akun? <a href="/register">Daftar</a></p>
+</div>
+<img src="/static/img/ruang-1.jpg" alt="" width="1200" height="800">
 </div>
 {{end}}

@@ -73,6 +73,7 @@ func (a *App) routes() http.Handler {
 	a.registerRoomRoutes(mux)
 	a.registerBookingRoutes(mux)
 	a.registerDashboardRoutes(mux)
+	registerPlaceholderRoutes(mux)
 
 	csrf := http.NewCrossOriginProtection()
 	return securityHeaders(limitBody(csrf.Handler(a.loadUser(mux))))

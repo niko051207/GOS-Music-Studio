@@ -50,6 +50,9 @@ Butuh Go 1.25 atau lebih baru, dan MySQL 8 (misalnya dari Laragon) yang sudah be
 | `rooms.go` | ruangan | Anggota 1 |
 | `bookings.go` | booking | Anggota 2 |
 | `bookings_api.go` | API booking | Anggota 2 |
+| `schedule.go` | pilihan tanggal dan jam di form booking | Anggota 2 |
+| `stageplot.go` | denah alat ruangan | bersama |
+| `placeholder.go` | halaman kosong untuk tombol yang belum ada fiturnya | bersama |
 | `dashboard.go` | dashboard, ulasan, dan cuaca | Anggota 3 |
 | `dashboard_api.go` | API dashboard dan ulasan | Anggota 3 |
 | `templates/` | `layout.html` dan satu file per halaman | sesuai fitur |

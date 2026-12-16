@@ -58,10 +58,13 @@ type reviewDraft struct {
 	Comment   string
 }
 
-// Pesan setelah ulasan berubah. Hanya kunci ini yang diterima dari query string.
+// Pesan setelah booking atau ulasan berubah. Hanya kunci ini yang diterima dari query string.
 var dashboardNotices = map[string]string{
-	"saved":   "Ulasan disimpan.",
-	"deleted": "Ulasan dihapus.",
+	"booked":    "Booking berhasil. Sampai ketemu di studio.",
+	"changed":   "Jadwal booking sudah diubah.",
+	"cancelled": "Booking dibatalkan.",
+	"saved":     "Ulasan disimpan.",
+	"deleted":   "Ulasan dihapus.",
 }
 
 func (a *App) dashboardPage(w http.ResponseWriter, r *http.Request) {

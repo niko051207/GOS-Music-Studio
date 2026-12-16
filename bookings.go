@@ -42,10 +42,14 @@ type bookingForm struct {
 	Locked    bool // booking sudah dimulai atau dibatalkan
 	Error     string
 
-	MinDate    string
-	StartHours []int
-	EndHours   []int
-	Holidays   []holiday
+	// Diisi fillSchedule.
+	DateText string
+	MinDate  string
+	Holiday  string // nama hari libur pada tanggal yang dipilih
+	Days     []dayOption
+	Hours    []hourOption
+	Duration int
+	Total    int
 }
 
 func (a *App) newBookingPage(w http.ResponseWriter, r *http.Request) {
@@ -54,7 +58,9 @@ func (a *App) newBookingPage(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, bookingForm{}, err)
 		return
 	}
-	a.showBookingForm(w, r, http.StatusOK, bookingForm{Room: room})
+	form := bookingForm{Room: room, Date: r.URL.Query().Get("date")}
+	form.StartHour, form.EndHour = queryHours(r.URL.Query())
+	a.showBookingForm(w, r, http.StatusOK, form)
 }
 
 func (a *App) createBookingWeb(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +81,7 @@ func (a *App) createBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard?msg=booked", http.StatusSeeOther)
 }
 
 func (a *App) editBookingPage(w http.ResponseWriter, r *http.Request) {
@@ -86,6 +92,11 @@ func (a *App) editBookingPage(w http.ResponseWriter, r *http.Request) {
 	}
 	if form.Locked {
 		form.Error = errCannotChange.Error()
+	}
+	// Tanpa tanggal di link, form menampilkan jadwal booking sekarang.
+	if date := r.URL.Query().Get("date"); date != "" {
+		form.Date = date
+		form.StartHour, form.EndHour = queryHours(r.URL.Query())
 	}
 	a.showBookingForm(w, r, http.StatusOK, form)
 }
@@ -108,7 +119,7 @@ func (a *App) rescheduleBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard?msg=changed", http.StatusSeeOther)
 }
 
 func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
@@ -120,7 +131,7 @@ func (a *App) cancelBookingWeb(w http.ResponseWriter, r *http.Request) {
 		a.bookingFailed(w, r, form, err)
 		return
 	}
-	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
+	http.Redirect(w, r, "/dashboard?msg=cancelled", http.StatusSeeOther)
 }
 
 // ownedBookingForm mengisi form dari booking milik user yang login.
@@ -173,13 +184,12 @@ func (a *App) bookingFailed(w http.ResponseWriter, r *http.Request, form booking
 }
 
 func (a *App) showBookingForm(w http.ResponseWriter, r *http.Request, status int, form bookingForm) {
-	today := time.Now().In(wib)
-	form.MinDate = today.Format(time.DateOnly)
-	for h := openHour; h < closeHour; h++ {
-		form.StartHours = append(form.StartHours, h)
-		form.EndHours = append(form.EndHours, h+1)
+	if !form.Locked {
+		if err := a.fillSchedule(r.Context(), &form, time.Now()); err != nil {
+			serverError(w, r, err)
+			return
+		}
 	}
-	form.Holidays = holidays.between(r.Context(), today, today.AddDate(0, 2, 0))
 	renderStatus(w, r, status, "bookings_form", form)
 }
 

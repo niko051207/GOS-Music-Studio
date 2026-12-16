@@ -38,6 +38,11 @@ func loadTemplates() error {
 }
 
 var templateFuncs = template.FuncMap{
+	"add":       func(a, b int) int { return a + b },
+	"jam":       clockHour,
+	"tanggal":   longDate,
+	"stagePlot": stagePlot,
+	"roomPhoto": roomPhoto,
 	// rupiah mengubah 75000 menjadi "Rp75.000".
 	"rupiah": func(n int) string {
 		s := fmt.Sprint(n)
@@ -50,6 +55,16 @@ var templateFuncs = template.FuncMap{
 		}
 		return "Rp" + b.String()
 	},
+}
+
+// roomPhoto mengembalikan alamat foto ruangan, atau "" kalau belum ada.
+// Foto ditaruh manual di static/img/ruang-<id>.jpg karena upload foto di luar cakupan.
+func roomPhoto(id int) string {
+	name := fmt.Sprintf("static/img/ruang-%d.jpg", id)
+	if _, err := fs.Stat(files, name); err != nil {
+		return ""
+	}
+	return "/" + name
 }
 
 // render menampilkan halaman. Di template, data halaman ada di .Data dan user yang login di .User.
@@ -69,7 +84,8 @@ func renderStatus(w http.ResponseWriter, r *http.Request, status int, page strin
 	err := t.Execute(&buf, struct {
 		User *User
 		Data any
-	}{currentUser(r), data})
+		Path string // dipakai layout untuk menandai menu yang aktif
+	}{currentUser(r), data, r.URL.Path})
 	if err != nil {
 		serverError(w, r, fmt.Errorf("render %s: %w", page, err))
 		return
