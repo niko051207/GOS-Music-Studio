@@ -1,0 +1,75 @@
+{{define "content"}}
+{{with .Data}}
+<h1>Dashboard</h1>
+{{with .Notice}}<p class="success">{{.}}</p>{{end}}
+{{with .Error}}<p class="error">{{.}}</p>{{end}}
+
+<h2>Booking mendatang</h2>
+{{range .Upcoming}}
+<article class="card">
+  <h3>{{.RoomName}}</h3>
+  <p>{{.When}}</p>
+  <p class="price">{{rupiah .TotalPrice}}</p>
+  {{with .Weather}}<p class="muted">Perkiraan cuaca (Open-Meteo): {{.Description}}, maksimal {{.TempMax}}&deg;C, peluang hujan {{.RainChance}}%</p>{{end}}
+  {{if .CanChange}}
+  <div class="row">
+    <a class="button" href="/bookings/{{.ID}}/edit">Ubah jadwal</a>
+    <form method="post" action="/bookings/{{.ID}}/cancel">
+      <button type="submit" class="danger">Batalkan</button>
+    </form>
+  </div>
+  {{else}}
+  <p><span class="badge">Sedang berlangsung</span></p>
+  {{end}}
+</article>
+{{else}}
+<p class="muted">Belum ada booking mendatang. <a href="/">Pilih ruangan</a></p>
+{{end}}
+
+<h2>Riwayat</h2>
+{{range .History}}
+<article class="card">
+  <h3>{{.RoomName}} <span class="badge">{{.StatusText}}</span></h3>
+  <p>{{.When}}</p>
+  <p class="price">{{rupiah .TotalPrice}}</p>
+  {{if .Review}}
+  <p><strong>Ulasan Anda: {{.Review.Rating}}/5</strong></p>
+  {{with .Review.Comment}}<p>{{.}}</p>{{end}}
+  <details{{if .Draft}} open{{end}}>
+    <summary>Ubah atau hapus ulasan</summary>
+    <form method="post" action="/reviews/{{.Review.ID}}">
+      {{template "reviewFields" .Form}}
+      <button type="submit">Simpan ulasan</button>
+    </form>
+    <form method="post" action="/reviews/{{.Review.ID}}/delete">
+      <p><button type="submit" class="danger">Hapus ulasan</button></p>
+    </form>
+  </details>
+  {{else if .CanReview}}
+  <details{{if .Draft}} open{{end}}>
+    <summary>Tulis ulasan</summary>
+    <form method="post" action="/bookings/{{.ID}}/review">
+      {{template "reviewFields" .Form}}
+      <button type="submit">Kirim ulasan</button>
+    </form>
+  </details>
+  {{end}}
+</article>
+{{else}}
+<p class="muted">Belum ada riwayat.</p>
+{{end}}
+{{end}}
+{{end}}
+
+{{define "reviewFields"}}
+<label>Rating
+  <select name="rating" required>
+    <option value="">Pilih rating</option>
+    {{$rating := .Rating}}
+    {{range .Ratings}}<option value="{{.}}"{{if eq . $rating}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+</label>
+<label>Komentar <span class="muted">(opsional, maksimal 500 karakter)</span>
+  <textarea name="comment" rows="3" maxlength="500">{{.Comment}}</textarea>
+</label>
+{{end}}
