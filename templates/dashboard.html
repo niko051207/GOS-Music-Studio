@@ -2,8 +2,9 @@
 
 {{define "content"}}
 {{with .Data.Notice}}<p class="success" role="status">{{.}}</p>{{end}}
+{{with .Data.Error}}<p class="error" role="alert">{{.}}</p>{{end}}
 <div class="page-head">
-  <h1>Halo, {{.User.Name}}</h1>
+  <h1>{{with .User}}Halo, {{.Name}}{{else}}Dashboard{{end}}</h1>
   <a class="button" href="/#ruangan">Booking baru</a>
 </div>
 
@@ -12,7 +13,8 @@
 <article class="booking-item">
   <div>
     <h3 class="room-name">{{.RoomName}}</h3>
-    <p>{{tanggal .Date}}, {{jam .StartHour}} sampai {{jam .EndHour}}</p>
+    <p>{{.When}}</p>
+    {{with .Weather}}<p class="muted">Perkiraan cuaca (Open-Meteo): {{.Description}}, maksimal {{.TempMax}}&deg;C, peluang hujan {{.RainChance}}%</p>{{end}}
   </div>
   <span class="price">{{rupiah .TotalPrice}}</span>
   <div class="booking-action">
@@ -32,24 +34,51 @@
 {{end}}
 
 <h2>Riwayat</h2>
-{{if .Data.History}}
-<div class="table-wrap">
-  <table>
-    <thead><tr><th>Ruangan</th><th>Tanggal</th><th>Jam</th><th>Total</th><th>Status</th></tr></thead>
-    <tbody>
-      {{range .Data.History}}
-      <tr>
-        <td>{{.RoomName}}</td>
-        <td>{{tanggal .Date}}</td>
-        <td>{{jam .StartHour}} sampai {{jam .EndHour}}</td>
-        <td>{{rupiah .TotalPrice}}</td>
-        <td>{{if eq .Status "booked"}}<a href="/segera/ulasan">Tulis ulasan</a>{{else}}<span class="badge">Dibatalkan</span>{{end}}</td>
-      </tr>
-      {{end}}
-    </tbody>
-  </table>
-</div>
+{{range .Data.History}}
+<article class="booking-item">
+  <div>
+    <h3 class="room-name">{{.RoomName}}</h3>
+    <p>{{.When}}</p>
+    {{if .Review}}
+    <p><strong>Ulasan Anda: {{.Review.Rating}}/5</strong></p>
+    {{with .Review.Comment}}<p>{{.}}</p>{{end}}
+    <details{{if .Draft}} open{{end}}>
+      <summary>Ubah atau hapus ulasan</summary>
+      <form method="post" action="/reviews/{{.Review.ID}}">
+        {{template "reviewFields" .Form}}
+        <button type="submit">Simpan ulasan</button>
+      </form>
+      <form method="post" action="/reviews/{{.Review.ID}}/delete">
+        <button type="submit" class="danger">Hapus ulasan</button>
+      </form>
+    </details>
+    {{else if .CanReview}}
+    <details{{if .Draft}} open{{end}}>
+      <summary>Tulis ulasan</summary>
+      <form method="post" action="/bookings/{{.ID}}/review">
+        {{template "reviewFields" .Form}}
+        <button type="submit">Kirim ulasan</button>
+      </form>
+    </details>
+    {{end}}
+  </div>
+  <span class="price">{{rupiah .TotalPrice}}</span>
+  <div class="booking-action"><span class="badge">{{.StatusText}}</span></div>
+</article>
 {{else}}
 <p class="muted">Belum ada riwayat.</p>
 {{end}}
+{{end}}
+
+{{define "reviewFields"}}
+<label>Rating
+  <select name="rating" required>
+    <option value="">Pilih rating</option>
+    {{$rating := .Rating}}
+    {{range .Ratings}}<option value="{{.}}"{{if eq . $rating}} selected{{end}}>{{.}}</option>{{end}}
+  </select>
+</label>
+<label>Komentar <span class="muted">(opsional, maksimal 500 karakter)</span>
+  <textarea name="comment" rows="3" maxlength="500">{{.Comment}}</textarea>
+</label>
 {{end}}

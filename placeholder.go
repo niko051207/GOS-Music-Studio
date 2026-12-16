@@ -8,7 +8,6 @@ var placeholders = map[string]string{
 	"kontak":        "Kontak",
 	"bantuan":       "Bantuan",
 	"lupa-password": "Lupa password",
-	"ulasan":        "Tulis ulasan",
 }
 
 func registerPlaceholderRoutes(mux *http.ServeMux) {

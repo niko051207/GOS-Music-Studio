@@ -30,19 +30,17 @@ type hourOption struct {
 	URL    string
 }
 
-var (
-	dayNames   = [...]string{"Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"}
-	monthNames = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
-		"Agustus", "September", "Oktober", "November", "Desember"}
-)
+// Nama hari dan nama bulan singkat ada di dashboard.go.
+var longMonthNames = [...]string{"Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli",
+	"Agustus", "September", "Oktober", "November", "Desember"}
 
 // longDate: "Kamis, 17 Desember 2026".
 func longDate(d time.Time) string {
-	return fmt.Sprintf("%s, %d %s %d", dayNames[d.Weekday()], d.Day(), monthNames[d.Month()-1], d.Year())
+	return fmt.Sprintf("%s, %d %s %d", dayNames[d.Weekday()], d.Day(), longMonthNames[d.Month()-1], d.Year())
 }
 
 func shortDate(d time.Time) string {
-	return fmt.Sprintf("%d %s", d.Day(), monthNames[d.Month()-1][:3])
+	return fmt.Sprintf("%d %s", d.Day(), monthNames[d.Month()-1])
 }
 
 // clockHour: 9 menjadi "09.00".

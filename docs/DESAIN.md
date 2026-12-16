@@ -44,7 +44,8 @@ rooms.go           Anggota 1
 bookings.go        Anggota 2
 bookings_api.go    Anggota 2, API booking
 dashboard.go       Anggota 3
-templates/         layout.html, rooms_*.html, bookings_*.html, dashboard_*.html
+dashboard_api.go   Anggota 3, API dashboard dan ulasan
+templates/         layout.html, rooms_*.html, bookings_*.html, dashboard.html
 static/style.css
 schema.sql         tabel
 seed.sql           data contoh

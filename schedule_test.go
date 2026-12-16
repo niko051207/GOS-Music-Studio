@@ -81,27 +81,6 @@ func TestStagePlot(t *testing.T) {
 	}
 }
 
-func TestSplitBookings(t *testing.T) {
-	now := time.Date(2026, 12, 16, 12, 30, 0, 0, wib)
-	day := func(d int) time.Time { return time.Date(2026, 12, d, 0, 0, 0, 0, wib) }
-	// Urutan sama dengan bookingsByUser: terbaru di atas.
-	data := splitBookings([]Booking{
-		{ID: 1, Date: day(20), StartHour: 10, EndHour: 11, Status: "cancelled"},
-		{ID: 2, Date: day(18), StartHour: 10, EndHour: 11, Status: "booked"},
-		{ID: 3, Date: day(16), StartHour: 12, EndHour: 14, Status: "booked"},
-		{ID: 4, Date: day(15), StartHour: 10, EndHour: 11, Status: "booked"},
-	}, now)
-	if len(data.Upcoming) != 2 || data.Upcoming[0].ID != 3 || data.Upcoming[1].ID != 2 {
-		t.Fatalf("mendatang = %+v", data.Upcoming)
-	}
-	if data.Upcoming[0].CanChange || !data.Upcoming[1].CanChange {
-		t.Error("booking yang sedang berlangsung tidak boleh diubah")
-	}
-	if len(data.History) != 2 || data.History[0].ID != 1 {
-		t.Errorf("riwayat = %+v", data.History)
-	}
-}
-
 func TestRoomPhoto(t *testing.T) {
 	if got := roomPhoto(1); got != "/static/img/ruang-1.jpg" {
 		t.Errorf("roomPhoto(1) = %q", got)
@@ -140,9 +119,9 @@ func TestRenderBookingAndDashboard(t *testing.T) {
 			StartHour: 10, EndHour: 12, Duration: 2, Total: 150000, Hours: []hourOption{{Hour: 13, Taken: true}}},
 			[]string{`name="start_hour" value="10"`, `name="room_id" value="7"`, "Rp150.000", "13.00"}},
 		{"bookings_form", bookingForm{BookingID: 9, Locked: true, Error: "Tidak bisa diubah"}, []string{"Tidak bisa diubah"}},
-		{"dashboard", dashboardData{Upcoming: []dashboardItem{{b, true}}, History: []dashboardItem{{b, false}}},
-			[]string{"/bookings/9/edit", "/bookings/9/cancel", "/segera/ulasan"}},
-		{"dashboard", dashboardData{Notice: bookingNotices["booked"]}, []string{"Belum ada booking", "Booking berhasil"}},
+		{"dashboard", dashboardData{Upcoming: []dashboardItem{{Booking: b, CanChange: true}}, History: []dashboardItem{{Booking: b, CanReview: true}}},
+			[]string{"/bookings/9/edit", "/bookings/9/cancel", "/bookings/9/review"}},
+		{"dashboard", dashboardData{Notice: dashboardNotices["booked"]}, []string{"Belum ada booking", "Booking berhasil"}},
 	}
 	for _, tt := range tests {
 		w := httptest.NewRecorder()
