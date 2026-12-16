@@ -41,9 +41,9 @@
 
 <h2 class="mt-5">Riwayat</h2>
 {{range .Data.History}}
-{{/* Hijau: selesai. Merah: dibatalkan, ditolak, atau tidak sempat disetujui. */}}
+{{/* Hijau: selesai. Abu-abu: dibatalkan. Merah: ditolak atau tidak sempat disetujui. */}}
 {{$color := "danger"}}
-{{if eq .Status "booked"}}{{$color = "success"}}{{end}}
+{{if eq .Status "booked"}}{{$color = "success"}}{{else if eq .Status "cancelled"}}{{$color = "secondary"}}{{end}}
 <article class="card mb-3 border-{{$color}}">
   <div class="card-body row g-3 align-items-center">
     <div class="col-md-6">

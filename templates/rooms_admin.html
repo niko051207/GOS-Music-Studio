@@ -24,7 +24,7 @@
       <input type="hidden" name="date" value="{{$slot.Date.Format "2006-01-02"}}">
       <input type="hidden" name="start_hour" value="{{$slot.StartHour}}">
       <input type="hidden" name="end_hour" value="{{$slot.EndHour}}">
-      <button type="submit" class="btn btn-primary">Setujui</button>
+      <button type="submit" class="btn btn-success">Setujui</button>
       <button type="submit" class="btn btn-outline-danger" formaction="/admin/bookings/{{.ID}}/reject">Tolak</button>
     </form>
   </div>
@@ -50,9 +50,9 @@
         <td>{{rupiah .PricePerHour}}</td>
         <td>{{if .IsActive}}<span class="badge text-bg-success">Aktif</span>{{else}}<span class="badge text-bg-secondary">Nonaktif</span>{{end}}</td>
         <td>
-          <div class="d-flex gap-3 align-items-center">
+          <div class="d-flex flex-wrap column-gap-3 row-gap-2 align-items-center">
             <a class="btn btn-outline-primary" href="/admin/rooms/{{.ID}}/edit">Ubah</a>
-            <details class="text-nowrap">
+            <details>
               <summary class="text-primary">Hapus</summary>
               <form method="post" action="/admin/rooms/{{.ID}}/delete">
                 <button type="submit" class="btn btn-outline-danger">Ya, hapus {{.Name}}</button>

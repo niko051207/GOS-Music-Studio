@@ -252,7 +252,7 @@ func TestRenderDashboard(t *testing.T) {
 	}
 }
 
-// Warna status: hijau berhasil, kuning menunggu, merah gagal.
+// Warna status: hijau berhasil, kuning menunggu, merah gagal, abu-abu dibatalkan.
 func TestDashboardStatusColor(t *testing.T) {
 	if err := loadTemplates(); err != nil {
 		t.Fatal(err)
@@ -271,7 +271,7 @@ func TestDashboardStatusColor(t *testing.T) {
 		{"booked", reqNone, true, "success"},
 		{"pending", reqNone, true, "danger"},
 		{"rejected", reqNone, true, "danger"},
-		{"cancelled", reqNone, true, "danger"},
+		{"cancelled", reqNone, true, "secondary"},
 	} {
 		items := []dashboardItem{{Booking: Booking{ID: 7, Status: tt.status, Request: tt.request}}}
 		data := dashboardData{Upcoming: items}
