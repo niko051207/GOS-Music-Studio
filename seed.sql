@@ -1,7 +1,8 @@
 -- Data contoh. Jalankan setelah schema.sql: mysql -u root gos_studio < seed.sql
 -- Akun customer: budi@gos.test / customer123
 -- Akun admin dibuat otomatis saat program jalan (ADMIN_EMAIL, ADMIN_PASSWORD).
--- Tanggal booking dihitung dari hari ini, jadi selalu ada satu yang lewat dan satu yang mendatang.
+-- Tanggal booking dihitung dari hari ini, jadi selalu ada satu yang lewat,
+-- satu yang mendatang, dan satu yang menunggu persetujuan admin.
 
 INSERT INTO users (id, name, email, password_hash, role) VALUES
   (1, 'Budi Santoso', 'budi@gos.test', '$2a$10$DIMmoezPBsZpNLmV0Y47uOn8jIhfskP4iNitHhHIj87zcSlIosBn6', 'customer');
@@ -25,4 +26,5 @@ INSERT INTO equipment (room_id, name, quantity) VALUES
 
 INSERT INTO bookings (user_id, room_id, date, start_hour, end_hour, total_price, status) VALUES
   (1, 1, CURDATE() - INTERVAL 3 DAY, 10, 12, 150000, 'booked'),
-  (1, 2, CURDATE() + INTERVAL 2 DAY, 14, 16, 100000, 'booked');
+  (1, 2, CURDATE() + INTERVAL 2 DAY, 14, 16, 100000, 'booked'),
+  (1, 3, CURDATE() + INTERVAL 4 DAY, 10, 12, 300000, 'pending');

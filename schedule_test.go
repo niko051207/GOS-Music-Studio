@@ -1,45 +1,90 @@
 package main
 
 import (
+	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestPickHour(t *testing.T) {
-	taken := map[int]bool{13: true}
-	tests := []struct {
-		name               string
-		h, start, end      int
-		wantStart, wantEnd int
+// useHolidays mengganti data hari libur selama test, supaya test tidak memanggil API.
+func useHolidays(t *testing.T, days map[string]string) {
+	t.Helper()
+	old := holidays
+	t.Cleanup(func() { holidays = old })
+	year := time.Now().In(wib).Year()
+	holidays = newHolidayCache("http://127.0.0.1:1/%d")
+	holidays.byYear = map[int]map[string]string{year: days, year + 1: days}
+}
+
+func TestToggleHour(t *testing.T) {
+	selected := map[int]bool{}
+	for _, step := range []struct {
+		press                 int
+		wantStart, wantEnd    int
+		wantMissing, wantHour string
 	}{
-		{"pilihan pertama", 10, 0, 0, 10, 11},
-		{"memperpanjang", 12, 10, 11, 10, 13},
-		{"terhalang jam terisi", 14, 10, 11, 14, 15},
-		{"ketuk sebelum pilihan", 9, 10, 12, 9, 10},
-		{"ketuk di dalam pilihan", 11, 10, 13, 11, 12},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			start, end := pickHour(tt.h, tt.start, tt.end, taken)
-			if start != tt.wantStart || end != tt.wantEnd {
-				t.Errorf("= %d-%d, want %d-%d", start, end, tt.wantStart, tt.wantEnd)
-			}
-		})
+		{10, 10, 11, "[]", "10"},
+		{12, 10, 13, "[11]", "10,12"},
+		{11, 10, 13, "[]", "10,11,12"},
+		{10, 11, 13, "[]", "11,12"},
+		{11, 12, 13, "[]", "12"},
+		{12, 0, 0, "[]", ""},
+	} {
+		selected = toggleHour(selected, step.press)
+		start, end, missing := selectedSlot(selected)
+		if start != step.wantStart || end != step.wantEnd || fmt.Sprint(missing) != step.wantMissing {
+			t.Errorf("tekan %d: %d-%d celah %v, want %d-%d celah %s", step.press, start, end, missing, step.wantStart, step.wantEnd, step.wantMissing)
+		}
+		link, _ := url.Parse(bookingForm{}.scheduleURL("2026-12-17", selected))
+		if got := link.Query().Get("hours"); got != step.wantHour {
+			t.Errorf("tekan %d: hours = %q, want %q", step.press, got, step.wantHour)
+		}
+		if back := queryHours(link.Query()); len(selected) > 0 && !maps.Equal(back, selected) {
+			t.Errorf("tekan %d: link dibaca sebagai %v, want %v", step.press, back, selected)
+		}
 	}
 }
 
-func TestSlotIsFree(t *testing.T) {
+func TestSelectHours(t *testing.T) {
 	taken := map[int]bool{13: true}
 	for _, tt := range []struct {
+		query      string
 		start, end int
-		want       bool
-	}{{10, 12, true}, {12, 14, false}, {0, 0, false}, {12, 10, false}, {8, 10, false}, {21, 23, false}} {
-		if got := slotIsFree(tt.start, tt.end, taken); got != tt.want {
-			t.Errorf("slotIsFree(%d, %d) = %v", tt.start, tt.end, got)
+		gap        string
+	}{
+		{"start=10&end=12", 10, 12, ""},
+		{"start=12&end=14", 12, 13, ""}, // jam 13 tidak tersedia
+		{"hours=10,12", 0, 0, "Pilih juga 11.00"},
+		{"hours=12,14", 0, 0, "13.00 tidak tersedia"},
+		{"hours=8,22,abc,-1", 0, 0, ""},
+		{"start=-5&end=999999999", 0, 0, "13.00 tidak tersedia"},
+	} {
+		q, _ := url.ParseQuery(tt.query)
+		form := bookingForm{Selected: queryHours(q)}
+		form.selectHours(taken)
+		if form.StartHour != tt.start || form.EndHour != tt.end || !strings.Contains(form.Gap, tt.gap) || (tt.gap == "") != (form.Gap == "") {
+			t.Errorf("%s: %d-%d %q, want %d-%d %q", tt.query, form.StartHour, form.EndHour, form.Gap, tt.start, tt.end, tt.gap)
 		}
+	}
+}
+
+func TestHolidayClosed(t *testing.T) {
+	today := startTime(time.Now().In(wib), 0)
+	tomorrow := today.AddDate(0, 0, 1)
+	useHolidays(t, map[string]string{today.Format(time.DateOnly): "Libur Uji"})
+	if err := checkHoliday(t.Context(), today); err == nil {
+		t.Error("booking di hari libur harus ditolak")
+	}
+	if err := checkHoliday(t.Context(), tomorrow); err != nil {
+		t.Errorf("hari biasa ditolak: %v", err)
+	}
+	if got := firstOpenDay(t.Context(), today); !got.Equal(tomorrow) {
+		t.Errorf("firstOpenDay = %v, want besok", got)
 	}
 }
 
@@ -95,7 +140,7 @@ func TestPlaceholder(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := (&App{}).routes()
-	for path, want := range map[string]int{"/segera/galeri": http.StatusOK, "/segera/tidak-ada": http.StatusNotFound, "/dashboard": http.StatusSeeOther} {
+	for path, want := range map[string]int{"/segera/lupa-password": http.StatusOK, "/segera/kontak": http.StatusNotFound, "/segera/tidak-ada": http.StatusNotFound, "/dashboard": http.StatusSeeOther} {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))
 		if w.Code != want {
@@ -121,7 +166,7 @@ func TestRenderBookingAndDashboard(t *testing.T) {
 		{"bookings_form", bookingForm{BookingID: 9, Locked: true, Error: "Tidak bisa diubah"}, []string{"Tidak bisa diubah"}},
 		{"dashboard", dashboardData{Upcoming: []dashboardItem{{Booking: b, CanChange: true}}, History: []dashboardItem{{Booking: b, CanReview: true}}},
 			[]string{"/bookings/9/edit", "/bookings/9/cancel", "/bookings/9/review"}},
-		{"dashboard", dashboardData{Notice: dashboardNotices["booked"]}, []string{"Belum ada booking", "Booking berhasil"}},
+		{"dashboard", dashboardData{Notice: dashboardNotices["booked"]}, []string{"Belum ada booking", "menunggu persetujuan admin"}},
 	}
 	for _, tt := range tests {
 		w := httptest.NewRecorder()

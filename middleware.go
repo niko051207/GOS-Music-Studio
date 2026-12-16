@@ -39,6 +39,8 @@ func (a *App) loadUser(next http.Handler) http.Handler {
 			return
 		}
 		if user != nil {
+			// Setelah logout, tombol Back tidak boleh menampilkan halaman milik user ini.
+			w.Header().Set("Cache-Control", "no-store")
 			r = r.WithContext(context.WithValue(r.Context(), userKey, user))
 		}
 		next.ServeHTTP(w, r)
@@ -86,7 +88,7 @@ func requireAdmin(next http.HandlerFunc) http.HandlerFunc {
 				writeError(w, http.StatusForbidden, "Khusus admin.")
 				return
 			}
-			http.Error(w, "Khusus admin.", http.StatusForbidden)
+			errorPage(w, r, http.StatusForbidden, "Halaman ini khusus admin.")
 			return
 		}
 		next(w, r)
@@ -148,7 +150,7 @@ func (l *limiter) wrap(next http.HandlerFunc) http.HandlerFunc {
 				writeError(w, http.StatusTooManyRequests, msg)
 				return
 			}
-			http.Error(w, msg, http.StatusTooManyRequests)
+			errorPage(w, r, http.StatusTooManyRequests, msg)
 			return
 		}
 		next(w, r)

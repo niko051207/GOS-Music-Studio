@@ -50,7 +50,13 @@ CREATE TABLE bookings (
   start_hour  TINYINT NOT NULL,
   end_hour    TINYINT NOT NULL,
   total_price INT NOT NULL,
-  status      ENUM('booked','cancelled') NOT NULL DEFAULT 'booked',
+  status      ENUM('pending','booked','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  -- Permintaan ubah jadwal atau batal untuk booking yang sudah disetujui.
+  request         ENUM('','reschedule','cancel','reschedule_rejected','cancel_rejected') NOT NULL DEFAULT '',
+  new_date        DATE NULL,
+  new_start_hour  TINYINT NULL,
+  new_end_hour    TINYINT NULL,
+  new_total_price INT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (room_id) REFERENCES rooms(id),
   INDEX (room_id, date)

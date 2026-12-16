@@ -29,6 +29,7 @@ func newBookingTest(t *testing.T) *bookingTest {
 	if dsn == "" {
 		t.Skip("TEST_DB_DSN kosong")
 	}
+	useHolidays(t, nil)
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
 		t.Fatal(err)
@@ -95,8 +96,8 @@ func TestBookingAPIRules(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &b); err != nil || w.Code != http.StatusCreated {
 		t.Fatalf("buat booking: %d %s", w.Code, w.Body)
 	}
-	if b.TotalPrice != 100000 || b.Date != bt.date || b.Status != "booked" {
-		t.Errorf("booking baru = %+v, want harga 100000, tanggal %s, status booked", b, bt.date)
+	if b.TotalPrice != 100000 || b.Date != bt.date || b.Status != "pending" {
+		t.Errorf("booking baru = %+v, want harga 100000, tanggal %s, status pending", b, bt.date)
 	}
 
 	path := fmt.Sprintf("/api/bookings/%d", b.ID)
@@ -129,6 +130,11 @@ func TestBookingAPIRules(t *testing.T) {
 		}
 	}
 
+	useHolidays(t, map[string]string{bt.date: "Libur Uji"})
+	if w := bt.send(bt.other, 2, "POST", "/api/bookings", bt.createBody(9, 10)); w.Code != http.StatusBadRequest {
+		t.Errorf("booking di hari libur: status = %d, want 400", w.Code)
+	}
+
 	// Daftar hanya berisi booking sendiri, dengan harga setelah jadwal diubah.
 	w = bt.send(bt.owner, 1, "GET", "/api/bookings", "")
 	var list []bookingJSON
@@ -158,5 +164,37 @@ func TestBookingAPIConcurrent(t *testing.T) {
 	}
 	if count[http.StatusCreated] != 1 || count[http.StatusConflict] != n-1 {
 		t.Errorf("status = %v, want 1 kali 201 dan %d kali 409", count, n-1)
+	}
+}
+
+// Banyak booking dipindah ke jam yang sama pada saat bersamaan: hanya satu yang boleh berhasil.
+func TestBookingAPIConcurrentReschedule(t *testing.T) {
+	bt := newBookingTest(t)
+	const n = 10
+	users := []*User{bt.owner, bt.other} // bergantian, karena tiap pengguna maksimal 5 pending
+	paths := make([]string, n)
+	for i := range n {
+		w := bt.send(users[i%2], 100+i, "POST", "/api/bookings", bt.createBody(openHour+i, openHour+i+1))
+		var b bookingJSON
+		if err := json.Unmarshal(w.Body.Bytes(), &b); err != nil || w.Code != http.StatusCreated {
+			t.Fatalf("buat booking: %d %s", w.Code, w.Body)
+		}
+		paths[i] = fmt.Sprintf("/api/bookings/%d", b.ID)
+	}
+
+	body := fmt.Sprintf(`{"date":%q,"start_hour":20,"end_hour":21}`, bt.date)
+	codes := make([]int, n)
+	var wg sync.WaitGroup
+	for i, path := range paths {
+		wg.Go(func() { codes[i] = bt.send(users[i%2], 100+i, "PUT", path, body).Code })
+	}
+	wg.Wait()
+
+	count := map[int]int{}
+	for _, c := range codes {
+		count[c]++
+	}
+	if count[http.StatusOK] != 1 || count[http.StatusConflict] != n-1 {
+		t.Errorf("status = %v, want 1 kali 200 dan %d kali 409", count, n-1)
 	}
 }

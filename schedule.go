@@ -3,8 +3,11 @@ package main
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/url"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -55,40 +58,48 @@ func firstBookableDay(now time.Time) time.Time {
 	return startTime(now, 0)
 }
 
-// pickHour menentukan jadwal setelah jam h diketuk. Jam setelah pilihan sekarang
-// memperpanjang durasi kalau semua jam di antaranya kosong. Selain itu, pilihan
-// dimulai lagi dari h.
-func pickHour(h, start, end int, taken map[int]bool) (newStart, newEnd int) {
-	if start == 0 || h < end {
-		return h, h + 1
+// hourRange adalah jam-jam dari start sampai sebelum end.
+func hourRange(start, end int) map[int]bool {
+	hours := map[int]bool{}
+	for h := max(start, openHour); h < min(end, closeHour); h++ {
+		hours[h] = true
 	}
-	for i := end; i <= h; i++ {
-		if taken[i] {
-			return h, h + 1
-		}
-	}
-	return start, h + 1
+	return hours
 }
 
-// slotIsFree: jadwal terisi, di dalam jam buka, dan tidak menyentuh jam yang tidak tersedia.
-func slotIsFree(start, end int, taken map[int]bool) bool {
-	if start < openHour || end > closeHour || end <= start {
-		return false
+// toggleHour mengembalikan pilihan setelah jam h dinyalakan atau dimatikan.
+func toggleHour(selected map[int]bool, h int) map[int]bool {
+	next := maps.Clone(selected)
+	if next[h] {
+		delete(next, h)
+	} else {
+		next[h] = true
 	}
+	return next
+}
+
+// selectedSlot mengubah jam yang dinyalakan menjadi satu jadwal. Satu booking adalah satu
+// rentang waktu, jadi missing berisi jam di tengah yang belum dinyalakan.
+func selectedSlot(selected map[int]bool) (start, end int, missing []int) {
+	hours := slices.Sorted(maps.Keys(selected))
+	if len(hours) == 0 {
+		return 0, 0, nil
+	}
+	start, end = hours[0], hours[len(hours)-1]+1
 	for h := start; h < end; h++ {
-		if taken[h] {
-			return false
+		if !selected[h] {
+			missing = append(missing, h)
 		}
 	}
-	return true
+	return start, end, missing
 }
 
 // takenHours mengembalikan jam yang tidak bisa dipesan per ruangan pada tanggal itu.
 // exceptID dipakai saat ubah jadwal supaya booking itu sendiri tidak dihitung.
 func (a *App) takenHours(ctx context.Context, date time.Time, exceptID int) (map[int]map[int]bool, error) {
 	rows, err := a.db.QueryContext(ctx, `
-		SELECT room_id, start_hour, end_hour FROM bookings
-		WHERE date = ? AND status = 'booked' AND id <> ?`, date.Format(time.DateOnly), exceptID)
+		SELECT room_id, start_hour, end_hour FROM `+heldSlots+`
+		WHERE date = ? AND id <> ?`, append(heldSlotsArgs(time.Now()), date.Format(time.DateOnly), exceptID)...)
 	if err != nil {
 		return nil, err
 	}
@@ -125,21 +136,28 @@ func addPastHours(taken map[int]bool, date, now time.Time) map[int]bool {
 func (a *App) fillSchedule(ctx context.Context, form *bookingForm, now time.Time) error {
 	first := firstBookableDay(now)
 	date, ok := parseDate(form.Date)
-	if !ok || date.Before(first) {
-		date = first
+	farthest := lastBookableDay(now)
+	switch {
+	case !ok || date.Before(first):
+		date = firstOpenDay(ctx, first)
+	case date.After(farthest):
+		date = farthest
+		if form.Error == "" {
+			form.Error = msgTooFar
+		}
 	}
 	form.Date = date.Format(time.DateOnly)
 	form.DateText = longDate(date)
 	form.MinDate = first.Format(time.DateOnly)
+	form.MaxDate = farthest.Format(time.DateOnly)
 
 	byRoom, err := a.takenHours(ctx, date, form.BookingID)
 	if err != nil {
 		return err
 	}
 	taken := addPastHours(byRoom[form.Room.ID], date, now)
-	if !slotIsFree(form.StartHour, form.EndHour, taken) {
-		form.StartHour, form.EndHour = 0, 0
-	}
+	form.Holiday = holidays.name(ctx, date)
+	form.selectHours(taken)
 
 	form.Days = scheduleDaysFrom(first, now, form)
 	last := first.AddDate(0, 0, scheduleDays-1)
@@ -150,20 +168,65 @@ func (a *App) fillSchedule(ctx context.Context, form *bookingForm, now time.Time
 			}
 		}
 	}
-	form.Holiday = holidays.name(ctx, date)
+	form.OffList = date.After(last)
+	if form.Holiday != "" {
+		return nil // tutup, tidak ada jam yang bisa dipilih
+	}
 
 	for h := openHour; h < closeHour; h++ {
-		start, end := pickHour(h, form.StartHour, form.EndHour, taken)
 		form.Hours = append(form.Hours, hourOption{
 			Hour:   h,
 			Taken:  taken[h],
-			Picked: h >= form.StartHour && h < form.EndHour,
-			URL:    form.scheduleURL(form.Date, start, end),
+			Picked: form.Selected[h],
+			URL:    form.scheduleURL(form.Date, toggleHour(form.Selected, h)) + "#jam",
 		})
 	}
 	form.Duration = form.EndHour - form.StartHour
 	form.Total = totalPrice(form.StartHour, form.EndHour, form.Room.PricePerHour)
 	return nil
+}
+
+// selectHours membuang jam yang tidak tersedia, lalu mengisi StartHour dan EndHour.
+// Keduanya 0 kalau belum ada pilihan atau pilihannya belum berurutan.
+func (f *bookingForm) selectHours(taken map[int]bool) {
+	if f.Selected == nil {
+		f.Selected = hourRange(f.StartHour, f.EndHour)
+	}
+	maps.DeleteFunc(f.Selected, func(h int, _ bool) bool { return taken[h] || f.Holiday != "" })
+
+	start, end, missing := selectedSlot(f.Selected)
+	if len(missing) > 0 {
+		f.Gap = gapMessage(missing, taken)
+		start, end = 0, 0
+	}
+	f.StartHour, f.EndHour = start, end
+}
+
+// gapMessage memberi tahu cara membuat pilihan jam berurutan.
+func gapMessage(missing []int, taken map[int]bool) string {
+	var free, blocked []string
+	for _, h := range missing {
+		if taken[h] {
+			blocked = append(blocked, clockHour(h))
+		} else {
+			free = append(free, clockHour(h))
+		}
+	}
+	if len(blocked) > 0 {
+		return "Jam belum berurutan karena " + strings.Join(blocked, ", ") + " tidak tersedia. Batalkan jam yang terpisah."
+	}
+	return "Jam belum berurutan. Pilih juga " + strings.Join(free, ", ") + ", atau batalkan jam yang terpisah."
+}
+
+// firstOpenDay melewati hari libur supaya form tidak terbuka di tanggal tutup.
+func firstOpenDay(ctx context.Context, day time.Time) time.Time {
+	for range scheduleDays {
+		if holidays.name(ctx, day) == "" {
+			break
+		}
+		day = day.AddDate(0, 0, 1)
+	}
+	return day
 }
 
 func scheduleDaysFrom(first, now time.Time, form *bookingForm) []dayOption {
@@ -182,18 +245,21 @@ func scheduleDaysFrom(first, now time.Time, form *bookingForm) []dayOption {
 		days = append(days, dayOption{
 			Date: date, Label: label, Short: shortDate(d),
 			Picked: date == form.Date,
-			URL:    form.scheduleURL(date, 0, 0),
+			URL:    form.scheduleURL(date, nil) + "#jadwal",
 		})
 	}
 	return days
 }
 
-// scheduleURL adalah alamat form ini dengan tanggal dan jam tertentu. start 0 berarti belum pilih jam.
-func (f bookingForm) scheduleURL(date string, start, end int) string {
+// scheduleURL adalah alamat form ini dengan tanggal dan jam tertentu, misalnya hours=9,10,11.
+func (f bookingForm) scheduleURL(date string, selected map[int]bool) string {
 	q := url.Values{"date": {date}}
-	if start > 0 {
-		q.Set("start", strconv.Itoa(start))
-		q.Set("end", strconv.Itoa(end))
+	if len(selected) > 0 {
+		var hours []string
+		for _, h := range slices.Sorted(maps.Keys(selected)) {
+			hours = append(hours, strconv.Itoa(h))
+		}
+		q.Set("hours", strings.Join(hours, ","))
 	}
 	path := "/bookings/new"
 	if f.BookingID > 0 {
@@ -201,12 +267,22 @@ func (f bookingForm) scheduleURL(date string, start, end int) string {
 	} else {
 		q.Set("room", strconv.Itoa(f.Room.ID))
 	}
-	return path + "?" + q.Encode() + "#jadwal"
+	return path + "?" + q.Encode()
 }
 
-// queryHours membaca pilihan jam dari link. Nilai yang salah menjadi 0 dan dianggap belum memilih.
-func queryHours(q url.Values) (start, end int) {
-	start, _ = strconv.Atoi(q.Get("start"))
-	end, _ = strconv.Atoi(q.Get("end"))
-	return start, end
+// queryHours membaca jam yang dinyalakan dari link: hours=9,10,11 atau start=9&end=12.
+// Nilai yang salah diabaikan.
+func queryHours(q url.Values) map[int]bool {
+	if !q.Has("hours") {
+		start, _ := strconv.Atoi(q.Get("start"))
+		end, _ := strconv.Atoi(q.Get("end"))
+		return hourRange(start, end)
+	}
+	selected := map[int]bool{}
+	for text := range strings.SplitSeq(q.Get("hours"), ",") {
+		if h, err := strconv.Atoi(text); err == nil && h >= openHour && h < closeHour {
+			selected[h] = true
+		}
+	}
+	return selected
 }

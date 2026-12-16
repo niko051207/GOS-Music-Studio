@@ -95,6 +95,20 @@ func renderStatus(w http.ResponseWriter, r *http.Request, status int, page strin
 	buf.WriteTo(w)
 }
 
+// errorPage menampilkan pesan kesalahan di halaman web. API memakai writeError.
+func errorPage(w http.ResponseWriter, r *http.Request, status int, message string) {
+	renderStatus(w, r, status, "error", message)
+}
+
+// notFoundPage juga menangani semua alamat GET yang tidak terdaftar.
+func notFoundPage(w http.ResponseWriter, r *http.Request) {
+	if isAPI(r) {
+		writeError(w, http.StatusNotFound, "Alamat tidak ditemukan.")
+		return
+	}
+	errorPage(w, r, http.StatusNotFound, "Halaman tidak ditemukan.")
+}
+
 // serverError mencatat detail error di log dan hanya mengirim pesan umum ke user.
 func serverError(w http.ResponseWriter, r *http.Request, err error) {
 	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)

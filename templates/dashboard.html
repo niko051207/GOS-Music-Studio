@@ -1,10 +1,10 @@
-{{define "title"}}Dashboard | GOS Music Studio{{end}}
+{{define "title"}}Booking saya | GOS Music Studio{{end}}
 
 {{define "content"}}
 {{with .Data.Notice}}<p class="success" role="status">{{.}}</p>{{end}}
 {{with .Data.Error}}<p class="error" role="alert">{{.}}</p>{{end}}
 <div class="page-head">
-  <h1>{{with .User}}Halo, {{.Name}}{{else}}Dashboard{{end}}</h1>
+  <h1>{{with .User}}Halo, {{.Name}}{{else}}Booking saya{{end}}</h1>
   <a class="button" href="/#ruangan">Booking baru</a>
 </div>
 
@@ -14,6 +14,7 @@
   <div>
     <h3 class="room-name">{{.RoomName}}</h3>
     <p>{{.When}}</p>
+    <p class="approval">{{.Approval}}</p>
     {{with .Weather}}<p class="muted">Perkiraan cuaca (Open-Meteo): {{.Description}}, maksimal {{.TempMax}}&deg;C, peluang hujan {{.RainChance}}%</p>{{end}}
   </div>
   <span class="price">{{rupiah .TotalPrice}}</span>
@@ -23,10 +24,10 @@
     <details>
       <summary>Batalkan</summary>
       <form method="post" action="/bookings/{{.ID}}/cancel">
-        <button type="submit" class="danger">Ya, batalkan booking</button>
+        <button type="submit" class="danger">{{if eq .Status "pending"}}Ya, batalkan booking{{else}}Ya, ajukan pembatalan{{end}}</button>
       </form>
     </details>
-    {{else}}<span class="badge">Sedang berlangsung</span>{{end}}
+    {{else if not .Waiting}}<span class="badge">Sedang berlangsung</span>{{end}}
   </div>
 </article>
 {{else}}
@@ -41,7 +42,7 @@
     <p>{{.When}}</p>
     {{if .Review}}
     <p><strong>Ulasan Anda: {{.Review.Rating}}/5</strong></p>
-    {{with .Review.Comment}}<p>{{.}}</p>{{end}}
+    {{with .Review.Comment}}<p class="comment">{{.}}</p>{{end}}
     <details{{if .Draft}} open{{end}}>
       <summary>Ubah atau hapus ulasan</summary>
       <form method="post" action="/reviews/{{.Review.ID}}">

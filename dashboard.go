@@ -60,11 +60,15 @@ type reviewDraft struct {
 
 // Pesan setelah booking atau ulasan berubah. Hanya kunci ini yang diterima dari query string.
 var dashboardNotices = map[string]string{
-	"booked":    "Booking berhasil. Sampai ketemu di studio.",
-	"changed":   "Jadwal booking sudah diubah.",
+	"booked":    "Booking dikirim dan menunggu persetujuan admin.",
+	"changed":   "Jadwal diubah. Booking masih menunggu persetujuan admin.",
 	"cancelled": "Booking dibatalkan.",
-	"saved":     "Ulasan disimpan.",
-	"deleted":   "Ulasan dihapus.",
+
+	"change-requested": "Permintaan ubah jadwal dikirim. Jadwal lama berlaku sampai admin menyetujui.",
+	"cancel-requested": "Permintaan pembatalan dikirim. Booking berlaku sampai admin menyetujui.",
+
+	"saved":   "Ulasan disimpan.",
+	"deleted": "Ulasan dihapus.",
 }
 
 func (a *App) dashboardPage(w http.ResponseWriter, r *http.Request) {
@@ -108,7 +112,8 @@ func (a *App) loadDashboard(ctx context.Context, userID int, now time.Time) (upc
 	return upcoming, history, nil
 }
 
-// splitBookings membagi booking. Mendatang: booking aktif yang belum selesai, yang
+// splitBookings membagi booking. Mendatang: booking aktif yang belum selesai, termasuk
+// yang menunggu persetujuan, yang
 // terdekat di atas. Riwayat: sudah selesai atau dibatalkan, yang terbaru di atas.
 // bookings harus sudah urut dari yang terbaru.
 func splitBookings(bookings []Booking, reviews []userReview, now time.Time) (upcoming, history []dashboardItem) {
@@ -118,7 +123,11 @@ func splitBookings(bookings []Booking, reviews []userReview, now time.Time) (upc
 	}
 	for _, b := range bookings {
 		item := dashboardItem{Booking: b, CanChange: b.canChange(now), Review: byBooking[b.ID]}
-		if b.Status == "booked" && !b.finished(now) {
+		started := !startTime(b.Date, b.StartHour).After(now)
+		if started {
+			item.Request = reqNone // terlambat untuk disetujui
+		}
+		if (b.Status == "booked" && !b.finished(now)) || (b.Status == "pending" && !started) {
 			upcoming = append([]dashboardItem{item}, upcoming...)
 			continue
 		}
@@ -142,14 +151,42 @@ var (
 
 // When menulis jadwal seperti "Jumat, 18 Des 2026, 14.00–16.00 WIB".
 func (it dashboardItem) When() string {
-	d := it.Date
-	return fmt.Sprintf("%s, %d %s %d, %02d.00–%02d.00 WIB",
-		dayNames[d.Weekday()], d.Day(), monthNames[d.Month()-1], d.Year(), it.StartHour, it.EndHour)
+	return slotText(it.Date, it.StartHour, it.EndHour)
 }
 
+func slotText(d time.Time, startHour, endHour int) string {
+	return fmt.Sprintf("%s, %d %s %d, %02d.00–%02d.00 WIB",
+		dayNames[d.Weekday()], d.Day(), monthNames[d.Month()-1], d.Year(), startHour, endHour)
+}
+
+// Approval menjelaskan status persetujuan booking mendatang.
+func (it dashboardItem) Approval() string {
+	switch {
+	case it.Status == "pending":
+		return "Menunggu persetujuan admin"
+	case it.Request == reqReschedule:
+		return "Menunggu persetujuan pindah ke " + it.requestedSlot().String()
+	case it.Request == reqCancel:
+		return "Menunggu persetujuan pembatalan"
+	case it.Request == reqRescheduleRejected:
+		return "Permintaan ubah jadwal ditolak. Jadwal ini tetap berlaku"
+	case it.Request == reqCancelRejected:
+		return "Permintaan pembatalan ditolak. Booking ini tetap berlaku"
+	}
+	return "Disetujui"
+}
+
+// Waiting dipakai di template untuk menyembunyikan tombol selama permintaan diproses.
+func (it dashboardItem) Waiting() bool { return it.waiting() }
+
 func (it dashboardItem) StatusText() string {
-	if it.Status == "cancelled" {
+	switch it.Status {
+	case "cancelled":
 		return "Dibatalkan"
+	case "rejected":
+		return "Ditolak admin"
+	case "pending":
+		return "Tidak sempat disetujui"
 	}
 	return "Selesai"
 }
@@ -173,7 +210,7 @@ func (reviewDraft) Ratings() []int { return []int{5, 4, 3, 2, 1} }
 func (a *App) createReviewWeb(w http.ResponseWriter, r *http.Request) {
 	bookingID, ok := pathInt(r, "id")
 	if !ok {
-		http.NotFound(w, r)
+		notFoundPage(w, r)
 		return
 	}
 	rating, comment := reviewForm(r)
@@ -188,7 +225,7 @@ func (a *App) createReviewWeb(w http.ResponseWriter, r *http.Request) {
 func (a *App) updateReviewWeb(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathInt(r, "id")
 	if !ok {
-		http.NotFound(w, r)
+		notFoundPage(w, r)
 		return
 	}
 	rv, err := a.reviewByOwner(r.Context(), id, currentUser(r).ID)
@@ -207,7 +244,7 @@ func (a *App) updateReviewWeb(w http.ResponseWriter, r *http.Request) {
 func (a *App) deleteReviewWeb(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathInt(r, "id")
 	if !ok {
-		http.NotFound(w, r)
+		notFoundPage(w, r)
 		return
 	}
 	if err := a.deleteReview(r.Context(), id, currentUser(r).ID); err != nil {
@@ -229,7 +266,7 @@ func (a *App) reviewFailed(w http.ResponseWriter, r *http.Request, draft reviewD
 	var userErr reviewError
 	switch {
 	case errors.Is(err, errBookingNotFound), errors.Is(err, errReviewNotFound):
-		http.NotFound(w, r)
+		notFoundPage(w, r)
 	case errors.As(err, &userErr):
 		a.showDashboard(w, r, userErr.status(), dashboardData{Error: userErr.Error()}, &draft)
 	default:

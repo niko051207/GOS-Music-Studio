@@ -3,7 +3,7 @@
   <div class="container">
     <div>
       <h1>Sewa ruang latihan dan rekaman per jam</h1>
-      <p>Buka setiap hari, 09.00 sampai 22.00 WIB.</p>
+      <p>Buka 09.00 sampai 22.00 WIB, tutup di hari libur nasional.</p>
       {{with .Data}}{{with .Address}}<p>{{.}}</p>{{end}}{{end}}
       <p class="hero-action"><a class="button light" href="#ruangan">Lihat jam kosong</a></p>
     </div>
@@ -13,6 +13,7 @@
 {{end}}
 
 {{define "content"}}
+{{$isAdmin := and .User (eq .User.Role "admin")}}
 {{with .Data}}
 <h2 id="ruangan" class="first">Ruangan</h2>
 <ul class="rooms">
@@ -24,17 +25,23 @@
       <h3 class="room-name"><a href="/rooms/{{.ID}}">{{.Name}}</a></h3>
       <p>{{.Description}}</p>
       {{if .Equipment}}<p class="muted">{{range $i, $e := .Equipment}}{{if $i}}, {{end}}{{$e.Name}}{{if gt $e.Quantity 1}} ({{$e.Quantity}}){{end}}{{end}}</p>{{end}}
-      {{with index $.Data.Free .ID}}
+      {{if $.Data.Holiday}}
+      <p class="free-title">Tutup {{$.Data.FreeText}}, libur {{$.Data.Holiday}}</p>
+      {{else}}{{with index $.Data.Free .ID}}
       <p class="free-title">Kosong {{$.Data.FreeText}}, {{len .}} jam</p>
+      {{if not $isAdmin}}
       <div class="chips">
         {{range $i, $h := .}}{{if lt $i 5}}<a href="/bookings/new?room={{$room.ID}}&amp;date={{$.Data.FreeDate}}&amp;start={{$h}}&amp;end={{add $h 1}}#jadwal" aria-label="{{$room.Name}} jam {{jam $h}}">{{jam $h}}</a>{{end}}{{end}}
         {{if gt (len .) 5}}<a class="more" href="/bookings/new?room={{$room.ID}}&amp;date={{$.Data.FreeDate}}#jadwal" aria-label="Semua jam {{$room.Name}}">Semua jam</a>{{end}}
       </div>
       {{end}}
+      {{else}}
+      <p class="free-title">Penuh {{$.Data.FreeText}}</p>
+      {{end}}{{end}}
     </div>
     <div class="room-action">
       <span class="price">{{rupiah .PricePerHour}} <span class="muted">per jam</span></span>
-      <a class="button" href="/bookings/new?room={{.ID}}" aria-label="Booking {{.Name}}">Booking</a>
+      {{if not $isAdmin}}<a class="button" href="/bookings/new?room={{.ID}}" aria-label="Booking {{.Name}}">Booking</a>{{end}}
     </div>
   </li>
   {{else}}
@@ -47,7 +54,7 @@
   <ol>
     <li><strong>Pilih ruangan</strong> Lihat alat dan jam yang masih kosong.</li>
     <li><strong>Pilih tanggal dan jam</strong> Total harga langsung terlihat.</li>
-    <li><strong>Datang dan main</strong> Jadwal bisa diubah atau dibatalkan sebelum jam mulai.</li>
+    <li><strong>Tunggu persetujuan admin</strong> Statusnya tampil di Booking saya.</li>
   </ol>
 </section>
 
