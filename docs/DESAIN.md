@@ -29,7 +29,7 @@ Ketentuan dosen dipenuhi tiap anggota seperti ini:
 - Go 1.27 dengan `net/http` dan `html/template`. Tanpa framework.
 - MySQL 8 (Laragon), `github.com/go-sql-driver/mysql`.
 - `golang.org/x/crypto/bcrypt` untuk password.
-- Bootstrap 5.3.9, hanya CSS dan disimpan di `static/`. Tanpa JavaScript dan tanpa build frontend.
+- HTML dan CSS biasa. Tanpa build frontend.
 
 ## 3. Struktur file
 
@@ -46,8 +46,7 @@ bookings_api.go    Anggota 2, API booking
 dashboard.go       Anggota 3
 dashboard_api.go   Anggota 3, API dashboard dan ulasan
 templates/         layout.html, rooms_*.html, bookings_*.html, dashboard.html
-static/bootstrap.min.css   Bootstrap, jangan diubah
-static/style.css   warna, font judul, hero, pilihan tanggal dan jam
+static/style.css
 schema.sql         tabel
 seed.sql           data contoh
 .env.example

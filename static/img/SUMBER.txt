@@ -6,4 +6,4 @@ ruang-1.jpg  Jacob Hodgson   https://unsplash.com/photos/black-and-brown-drum-se
 ruang-2.jpg  Studio Lego     https://unsplash.com/photos/a-recording-studio-with-instruments-and-equipment-XLlyBSLdqoU
 ruang-3.jpg  Caught In Joy   https://unsplash.com/photos/recording-studio-with-guitars-and-console-ptVBlniJi50
 
-ruang-<id>.jpg tampil untuk ruangan dengan id itu. Ruangan tanpa foto memakai kotak "Belum ada foto".
+ruang-<id>.jpg tampil untuk ruangan dengan id itu. Ruangan tanpa foto memakai denah alat.

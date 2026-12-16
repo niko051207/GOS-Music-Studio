@@ -109,7 +109,7 @@ func (a *App) homePage(w http.ResponseWriter, r *http.Request) {
 	}
 	free := map[int][]int{}
 	for i, room := range rooms {
-		// roomList tidak memuat alat, sedangkan beranda menampilkannya.
+		// roomList tidak memuat alat, sedangkan denah di beranda membutuhkannya.
 		full, err := a.loadRoom(r, room.ID)
 		if err != nil {
 			serverError(w, r, err)
