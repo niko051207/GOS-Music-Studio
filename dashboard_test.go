@@ -252,6 +252,40 @@ func TestRenderDashboard(t *testing.T) {
 	}
 }
 
+// Warna status: hijau berhasil, kuning menunggu, merah gagal.
+func TestDashboardStatusColor(t *testing.T) {
+	if err := loadTemplates(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		status, request string
+		history         bool
+		want            string
+	}{
+		{"pending", reqNone, false, "warning"},
+		{"booked", reqReschedule, false, "warning"},
+		{"booked", reqCancel, false, "warning"},
+		{"booked", reqRescheduleRejected, false, "danger"},
+		{"booked", reqCancelRejected, false, "danger"},
+		{"booked", reqNone, false, "success"},
+		{"booked", reqNone, true, "success"},
+		{"pending", reqNone, true, "danger"},
+		{"rejected", reqNone, true, "danger"},
+		{"cancelled", reqNone, true, "danger"},
+	} {
+		items := []dashboardItem{{Booking: Booking{ID: 7, Status: tt.status, Request: tt.request}}}
+		data := dashboardData{Upcoming: items}
+		if tt.history {
+			data = dashboardData{History: items}
+		}
+		w := httptest.NewRecorder()
+		render(w, httptest.NewRequest("GET", "/dashboard", nil), "dashboard", data)
+		if !strings.Contains(w.Body.String(), "text-bg-"+tt.want) {
+			t.Errorf("status %q, permintaan %q, riwayat %v: bukan %s", tt.status, tt.request, tt.history, tt.want)
+		}
+	}
+}
+
 func TestDashboardRoutesNeedLogin(t *testing.T) {
 	h := (&App{}).routes()
 	for _, tt := range []struct {
