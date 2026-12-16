@@ -112,19 +112,6 @@ func TestLongDate(t *testing.T) {
 	}
 }
 
-func TestStagePlot(t *testing.T) {
-	items := stagePlot([]equipmentJSON{
-		{Name: "Ampli gitar", Quantity: 2}, {Name: "Drum set", Quantity: 5}, {Name: "Kabel", Quantity: 3}, {Name: "Lampu", Quantity: 1},
-	})
-	count := map[string]int{}
-	for _, it := range items {
-		count[it.Kind]++
-	}
-	if count["ampli"] != 2 || count["drum"] != 1 || len(items) != 3 {
-		t.Errorf("stagePlot = %+v", items)
-	}
-}
-
 func TestRoomPhoto(t *testing.T) {
 	if got := roomPhoto(1); got != "/static/img/ruang-1.jpg" {
 		t.Errorf("roomPhoto(1) = %q", got)

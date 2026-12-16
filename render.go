@@ -41,7 +41,6 @@ var templateFuncs = template.FuncMap{
 	"add":       func(a, b int) int { return a + b },
 	"jam":       clockHour,
 	"tanggal":   longDate,
-	"stagePlot": stagePlot,
 	"roomPhoto": roomPhoto,
 	// rupiah mengubah 75000 menjadi "Rp75.000".
 	"rupiah": func(n int) string {

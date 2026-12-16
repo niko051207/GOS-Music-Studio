@@ -80,21 +80,8 @@ img { display: block; width: 100%; height: auto; }
 .hero p { margin: 0; font-size: 1.1rem; }
 .hero .hero-action { margin-top: 28px; }
 
-/* Denah alat */
-.defs { position: absolute; width: 0; height: 0; }
-.plot {
-  display: block;
-  width: 100%;
-  height: auto;
-  color: var(--cherry);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.plot .wall { stroke-width: 3; }
-.plot .door { stroke-dasharray: 3 5; }
+/* Pengganti foto ruangan */
+.no-photo { display: grid; aspect-ratio: 3 / 2; place-items: center; color: var(--muted); background: var(--soft); }
 
 /* Daftar ruangan */
 .rooms { margin: 0; padding: 0; list-style: none; }
@@ -109,7 +96,6 @@ img { display: block; width: 100%; height: auto; }
 .rooms li:first-child { padding-top: 12px; }
 .rooms p { margin: 0 0 4px; }
 .room-plot { overflow: hidden; background: var(--soft); border-radius: 4px; }
-.room-plot .plot { padding: 14px; }
 .room-name { margin: 0 0 6px; font-size: 1.6rem; line-height: 1.2; }
 .room-name a { color: var(--ink); text-decoration: none; }
 .room-name a:hover { color: var(--cherry); }
@@ -140,8 +126,6 @@ img { display: block; width: 100%; height: auto; }
 .back { margin: 0 0 20px; }
 .detail { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px 56px; align-items: start; }
 .detail-photo { overflow: hidden; background: var(--soft); border-radius: 4px; }
-.detail-photo .plot { padding: 28px; }
-.detail-plot { margin-top: 24px; padding: 28px; background: var(--soft); border-radius: 4px; }
 .detail-info .price { font-size: 1.5rem; }
 .equipment { margin: 0; padding: 0; list-style: none; }
 .equipment li { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
@@ -314,6 +298,5 @@ td form { margin: 0; }
   .hero .container { padding-top: 24px; padding-bottom: 36px; }
   .steps ol { grid-template-columns: 1fr; }
   .days { grid-template-columns: repeat(14, 84px); padding: 4px 4px 12px; margin: 0 -4px; overflow-x: auto; }
-  .detail-plot { padding: 16px; }
   .detail-info { margin-top: 16px; }
 }
