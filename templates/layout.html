@@ -4,62 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{block "title" .}}GOS Music Studio{{end}}</title>
+  <link rel="stylesheet" href="/static/bootstrap.min.css">
   <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-  <a class="skip" href="#isi">Langsung ke isi</a>
+<body class="d-flex flex-column min-vh-100">
+  <a class="visually-hidden-focusable p-2" href="#isi">Langsung ke isi</a>
 
-  <!-- Bentuk alat untuk denah ruangan, dipakai lewat <use>. Titik 0,0 adalah tengah alat. -->
-  <svg class="defs" aria-hidden="true">
-    <defs>
-      <g id="alat-drum">
-        <circle cx="0" cy="8" r="17"/><circle cx="-13" cy="-15" r="9"/><circle cx="10" cy="-16" r="9"/>
-        <circle cx="27" cy="10" r="11"/><circle cx="-27" cy="9" r="9"/>
-        <circle cx="-36" cy="-12" r="12"/><circle cx="-36" cy="-12" r="2"/>
-        <circle cx="35" cy="-15" r="13"/><circle cx="35" cy="-15" r="2"/>
-      </g>
-      <g id="alat-ampli">
-        <rect x="-19" y="-12" width="38" height="24" rx="2"/><path d="M-19 5h38"/>
-        <path d="M-12 -6h24M-12 -1h24"/><circle cx="12" cy="8.500" r="1"/><circle cx="6" cy="8.500" r="1"/>
-      </g>
-      <g id="alat-keyboard">
-        <rect x="-32" y="-9" width="64" height="18" rx="2"/>
-        <path d="M-24 -1v10M-16 -1v10M-8 -1v10M0 -1v10M8 -1v10M16 -1v10M24 -1v10M-32 -1h64"/>
-      </g>
-      <g id="alat-mixer">
-        <rect x="-26" y="-13" width="52" height="26" rx="2"/>
-        <path d="M-17 -7v14M-7 -7v14M3 -7v14M13 -7v14M-20 2h6M-10 -3h6M0 4h6M10 -1h6"/>
-      </g>
-      <g id="alat-gitar">
-        <path d="M-3 6c-8 -1 -9 14 0 16c3 1 4 1 6 0c9 -2 8 -17 0 -16c-1 -3 -5 -3 -6 0z"/>
-        <path d="M-1.500 4v-24h3v24M-3 -20h6v-5h-6z"/>
-      </g>
-      <g id="alat-mikrofon">
-        <circle cx="0" cy="-8" r="5"/><path d="M0 -3v12M-9 14l9 -5l9 5"/>
-      </g>
-      <g id="alat-pengeras">
-        <rect x="-13" y="-16" width="26" height="32" rx="2"/><circle cx="0" cy="5" r="8"/><circle cx="0" cy="-9" r="3"/>
-      </g>
-    </defs>
-  </svg>
-
-  <header class="topbar">
-    <nav class="container" aria-label="Menu utama">
-      <a class="brand" href="/">GOS Music Studio</a>
-      <div class="menu">
-        <a href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Ruangan</a>
+  <!-- navbar-expand: menu selalu terbuka, jadi tidak butuh JavaScript di layar HP. -->
+  <header class="navbar navbar-expand bg-primary">
+    <nav class="container flex-wrap" aria-label="Menu utama">
+      <a class="navbar-brand text-white" href="/">GOS Music Studio</a>
+      <div class="navbar-nav align-items-center">
+        <a class="nav-link text-white" href="/"{{if eq .Path "/"}} aria-current="page"{{end}}>Ruangan</a>
         {{if .User}}
           {{if eq .User.Role "admin"}}
-          <a href="/admin/rooms"{{if eq .Path "/admin/rooms"}} aria-current="page"{{end}}>Dashboard</a>
+          <a class="nav-link text-white" href="/admin/rooms"{{if eq .Path "/admin/rooms"}} aria-current="page"{{end}}>Dashboard</a>
           {{else}}
-          <a href="/dashboard"{{if eq .Path "/dashboard"}} aria-current="page"{{end}}>Booking saya</a>
+          <a class="nav-link text-white" href="/dashboard"{{if eq .Path "/dashboard"}} aria-current="page"{{end}}>Booking saya</a>
           {{end}}
           <form method="post" action="/logout">
-            <button type="submit" class="link">Keluar</button>
+            <button type="submit" class="nav-link text-white">Keluar</button>
           </form>
         {{else}}
-          <a href="/login"{{if eq .Path "/login"}} aria-current="page"{{end}}>Masuk</a>
-          <a class="button light" href="/register">Daftar</a>
+          <a class="nav-link text-white" href="/login"{{if eq .Path "/login"}} aria-current="page"{{end}}>Masuk</a>
+          <a class="btn btn-light ms-2" href="/register">Daftar</a>
         {{end}}
       </div>
     </nav>
@@ -67,24 +35,16 @@
 
   {{block "hero" .}}{{end}}
 
-  <main class="container" id="isi">
+  <main class="container py-5" id="isi">
     {{template "content" .}}
   </main>
 
-  <footer class="footer">
-    <div class="container">
-      <p class="brand">GOS Music Studio</p>
-      <p>Buka 09.00 sampai 22.00 WIB, tutup di hari libur nasional</p>
-      <p>gosstudio@gmail.com</p>
+  <footer class="mt-auto py-4 text-bg-dark">
+    <div class="container d-flex flex-wrap justify-content-between gap-2">
+      <span class="navbar-brand">GOS Music Studio</span>
+      <span>Buka 09.00 sampai 22.00 WIB, tutup di hari libur nasional</span>
+      <span>gosstudio@gmail.com</span>
     </div>
   </footer>
 </body>
 </html>
-
-{{define "denah"}}
-<svg class="plot" viewBox="0 0 320 200" aria-hidden="true">
-  <path class="wall" d="M272 196h44v-192h-312v192h228"/>
-  <path class="door" d="M232 196a40 40 0 0 1 40 -40v40"/>
-  {{range stagePlot .}}<use href="#alat-{{.Kind}}" x="{{.X}}" y="{{.Y}}"/>{{end}}
-</svg>
-{{end}}
