@@ -34,7 +34,8 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | 15 Des | #3 | `ruangan` | #19 | Daftar dan detail ruangan, peta, kelola ruangan dan alat oleh admin |
 | 15 Des | #6 | `fitur/booking-api` | #20 | API booking: daftar, buat, ubah jadwal, batal, dan test dengan MySQL |
 | 16 Des | #7, #8 | `dashboard` | #22 | Dashboard (mendatang, riwayat, cuaca Open-Meteo), ulasan, API dashboard dan ulasan, test |
-| 16 Des | #21 | `desain/tampilan-lengkap` | #23 | Tampilan baru semua halaman, pilihan tanggal dan jam, denah alat, foto ruangan. Tidak ada tabel atau API baru |
+| 16 Des | #21 | `desain/tampilan-lengkap` | #23 | Tampilan baru semua halaman, pilihan tanggal dan jam, denah alat, foto ruangan |
+| 16 Des | #24 | `fitur/persetujuan-booking` | #25 | Persetujuan booking oleh admin, batas 90 hari, tutup di hari libur, jam on/off, dan perbaikan keamanan |
 
 ## 3. Keamanan
 
@@ -83,6 +84,15 @@ Sebelum PR dibuka: `go vet ./...` dan `go test ./...` harus lolos, lalu aplikasi
 | Komentar tampil lewat `html/template` biasa, tanpa `template.HTML` | Stored XSS: komentar berisi `<script>` dijalankan di browser pengunjung lain | `templates/dashboard.html`, `templates/rooms_detail.html` | #22 |
 | API ulasan menolak field yang tidak dikenal, misalnya `user_id` | User menulis ulasan atas nama orang lain | `dashboard_api.go`, `reviewInput`; `render.go`, `readJSON` | #22 |
 | API cuaca: timeout 5 detik, balasan maksimal 1 MB, disimpan 1 jam, jeda 1 menit setelah gagal | API luar lambat atau rusak membuat dashboard ikut macet; kuota Open-Meteo habis | `dashboard.go`, `forecastCache` | #22 |
+| Ubah jadwal mengunci ruangan sebelum membaca booking lain | Double booking lewat ubah jadwal: sebelumnya 10 booking bisa pindah bersamaan ke jam yang sama. Test: `TestBookingAPIConcurrentReschedule` | `bookings.go`, `rescheduleBooking` | #25 |
+| Booking baru, ubah jadwal, dan batal harus disetujui admin; hanya role admin yang bisa menjawab | Customer mengisi atau mengosongkan jadwal tanpa diketahui studio | `bookings_approval.go`, `approveRequest`, `rejectRequest` | #25 |
+| Persetujuan menyertakan jadwal yang dilihat admin, dan ditolak kalau sudah berubah | Customer mengganti jadwal tepat sebelum admin menekan Setujui | `bookings_approval.go`, `checkRequest` | #25 |
+| Paling banyak 5 booking pending per customer | Satu akun menahan semua jam tanpa pernah disetujui | `bookings.go`, `checkPendingLimit` | #25 |
+| Booking paling jauh 90 hari | Jadwal bertahun-tahun ke depan dipenuhi booking | `bookings.go`, `validateSlot` | #25 |
+| Register dibatasi 10 per menit per IP | Membuat akun massal dan membebani CPU lewat bcrypt | `auth.go`, `registerAuthRoutes` | #25 |
+| Server file hanya melihat folder `static` | File template terbaca lewat `/static/%2e%2e/templates/` | `main.go`, `staticFiles` | #25 |
+| `Cache-Control: no-store` untuk user yang login | Halaman pribadi terlihat lewat tombol Back setelah logout di komputer bersama | `middleware.go`, `loadUser` | #25 |
+| API hari libur yang gagal dicoba lagi paling cepat satu menit kemudian | Halaman booking menunggu timeout di setiap request saat API luar mati | `bookings.go`, `holidayCache` | #25 |
 
 ### Alur login
 
@@ -107,7 +117,7 @@ BEGIN
   SELECT ruangan ... FOR UPDATE     <- booking lain untuk ruangan ini menunggu di sini
   cek bentrok: start_hour < end_baru AND end_hour > start_baru
   INSERT booking, harga dihitung server
-COMMIT                             <- kunci dilepas, yang menunggu lanjut dan melihat booking ini
+COMMIT, status pending             <- kunci dilepas, yang menunggu lanjut dan melihat booking ini
 ```
 
 ## 4. Pertanyaan yang mungkin muncul
@@ -147,7 +157,7 @@ Kalau ditulis dua kali, salah satunya bisa lupa diperbarui dan menjadi celah.
 403 memberi tahu bahwa booking dengan id itu ada. 404 tidak membocorkan apa pun.
 
 **Kalau API hari libur mati?**
-Booking tetap jalan, hanya label libur yang tidak tampil. Kegagalan dicatat di log.
+Booking tetap bisa diajukan, termasuk di tanggal libur, dan admin yang memutuskan saat persetujuan. Kegagalan dicatat di log.
 
 **Kalau Open-Meteo mati?**
 Dashboard tetap tampil tanpa baris cuaca. Setelah gagal, server menunggu satu menit sebelum mencoba

@@ -24,6 +24,12 @@ Butuh Go 1.25 atau lebih baru, dan MySQL 8 (misalnya dari Laragon) yang sudah be
    Get-Content seed.sql | mysql -u root gos_studio
    ```
 
+   Kalau database lama ingin dipertahankan, jangan jalankan `schema.sql`. Tambahkan kolom persetujuan sekali saja:
+
+   ```
+   mysql -u root gos_studio -e "source migrasi-persetujuan.sql"
+   ```
+
 2. Salin `.env.example` menjadi `.env`, lalu sesuaikan `DB_DSN` kalau user atau password MySQL berbeda.
 
 3. Jalankan, lalu buka http://127.0.0.1:8080
@@ -49,6 +55,7 @@ Butuh Go 1.25 atau lebih baru, dan MySQL 8 (misalnya dari Laragon) yang sudah be
 | `middleware.go` | `currentUser`, `requireLogin`, `requireAdmin`, `rateLimit`, header keamanan | bersama |
 | `rooms.go` | ruangan | Anggota 1 |
 | `bookings.go` | booking | Anggota 2 |
+| `bookings_approval.go` | persetujuan booking oleh admin | Anggota 2 |
 | `bookings_api.go` | API booking | Anggota 2 |
 | `schedule.go` | pilihan tanggal dan jam di form booking | Anggota 2 |
 | `stageplot.go` | denah alat ruangan | bersama |

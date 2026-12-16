@@ -9,7 +9,7 @@ Proyek akhir Pemrograman Web, 3 anggota. Deadline Kamis 17 Desember 2026.
 |---|---|---|
 | Login dan role | Bersama, dikerjakan niko051207 | register, login, logout, role `customer` dan `admin` |
 | Ruangan | Anggota 1: nur33eee | daftar dan detail ruangan, peta lokasi, admin mengelola ruangan dan alat |
-| Booking | Anggota 2: niko051207 | buat, lihat, ubah jadwal, batalkan |
+| Booking | Anggota 2: niko051207 | buat, lihat, ubah jadwal, batalkan, persetujuan admin |
 | Dashboard | Anggota 3: mdaffarg | booking mendatang, riwayat, ulasan |
 
 Tidak dikerjakan: pembayaran, notifikasi, upload foto, lupa password, kelola user,
@@ -94,7 +94,13 @@ CREATE TABLE bookings (
   start_hour  TINYINT NOT NULL,
   end_hour    TINYINT NOT NULL,
   total_price INT NOT NULL,
-  status      ENUM('booked','cancelled') NOT NULL DEFAULT 'booked',
+  status      ENUM('pending','booked','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  -- Permintaan ubah jadwal atau batal untuk booking yang sudah disetujui.
+  request         ENUM('','reschedule','cancel','reschedule_rejected','cancel_rejected') NOT NULL DEFAULT '',
+  new_date        DATE NULL,
+  new_start_hour  TINYINT NULL,
+  new_end_hour    TINYINT NULL,
+  new_total_price INT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id),
   FOREIGN KEY (room_id) REFERENCES rooms(id),
   INDEX (room_id, date)
@@ -200,22 +206,32 @@ Aturan:
 | `POST /bookings/{id}/cancel` | batalkan |
 | `GET`, `POST /api/bookings` | daftar milik sendiri, buat |
 | `PUT`, `DELETE /api/bookings/{id}` | ubah jadwal, batalkan |
+| `POST /admin/bookings/{id}/approve` | admin menyetujui permintaan |
+| `POST /admin/bookings/{id}/reject` | admin menolak permintaan |
 
 Semua route butuh login.
 
 Aturan:
 - Jam buka 09.00 sampai 22.00, per 1 jam, `end_hour > start_hour`. Zona waktu Asia/Jakarta.
 - Tidak bisa booking waktu yang sudah lewat atau ruangan nonaktif.
-- Bentrok kalau ada booking `booked` lain di ruangan dan tanggal sama dengan
+- Booking paling jauh 90 hari dari hari ini.
+- Booking baru berstatus `pending` dan berlaku setelah disetujui admin (`booked`) atau
+  ditolak (`rejected`). Booking pending boleh langsung diubah atau dibatalkan customer.
+- Ubah jadwal dan batal untuk booking `booked` hanya menjadi permintaan (kolom `request`
+  dan `new_*`). Jadwal lama berlaku sampai admin menyetujui. Satu booking satu permintaan.
+- Booking pending dan jadwal baru yang diminta ikut menahan jam selama bookingnya belum mulai.
+- Satu customer paling banyak punya 5 booking pending.
+- Bentrok kalau ada jadwal lain yang menahan ruangan di tanggal sama dengan
   `start_hour < end_baru` dan `end_hour > start_baru`.
 - Cek bentrok dan simpan dalam satu transaksi. Awali dengan
   `SELECT id FROM rooms WHERE id = ? FOR UPDATE`.
 - `total_price = (end_hour - start_hour) * price_per_hour`, dihitung di server.
 - Hanya pemilik yang bisa mengubah atau membatalkan, dan hanya sebelum jam mulai.
   Booking milik orang lain dijawab 404.
-- Batalkan berarti `status = 'cancelled'`, baris tidak dihapus.
-- Hari libur: `https://date.nager.at/api/v3/PublicHolidays/{tahun}/ID`. Tampilkan label
-  pada tanggal libur. Harga tidak berubah. Simpan hasil per tahun di memori.
+- Batal berarti `status = 'cancelled'`, baris tidak dihapus.
+- Hari libur: `https://date.nager.at/api/v3/PublicHolidays/{tahun}/ID`. Studio tutup
+  pada tanggal libur: tidak bisa dipilih dan ditolak server. Kalau API mati, tanggal tetap
+  diterima dan admin yang memutuskan. Simpan hasil per tahun di memori.
 - Buat booking dibatasi dengan `rateLimit`.
 
 ## 9. Dashboard (Anggota 3)
